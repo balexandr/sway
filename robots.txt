@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://dial.noodlegames.co/sitemap.xml
+Sitemap: https://sway.noodlegames.co/sitemap.xml
