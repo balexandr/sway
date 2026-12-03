@@ -3,7 +3,7 @@ import { fetchTodayBoard, submitScore, wouldQualify, findMyRow, LEADERBOARD_SIZE
 import { IconClose, IconTrophy } from './Icons';
 import styles from './LeaderboardPanel.module.css';
 
-const GAME_ID = 'dial';
+const GAME_ID = 'sway';
 
 // pendingScore is null when opened just to browse ("View leaderboard" in
 // the header); it's { score, tiebreak, scoreDisplay } when opened right
@@ -26,8 +26,8 @@ export default function LeaderboardPanel({ dateKey, pendingScore, onClose }) {
   const myRow = board && findMyRow(GAME_ID, board.rows);
 
   // Already on today's board? Never re-prompt for initials, even if
-  // the board still has fewer than LEADERBOARD_SIZE entries (that
-  // alone doesn't mean YOU haven't already claimed your spot).
+  // the board still has fewer than LEADERBOARD_SIZE entries (that alone doesn't
+  // mean YOU haven't already claimed your spot).
   const qualifies = board && pendingScore && !outcome && !myRow
     && wouldQualify(pendingScore.score, board.rows, board.config);
 

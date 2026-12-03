@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { IconClose, IconCheckmark, IconShare, IconTrophy, IconLock, IconUnlock, IconKey, IconLeaderboard } from './Icons';
+import { IconClose, IconCheckmark, IconShare, IconLeaderboard } from './Icons';
+import { GameLogo } from './GameLogo';
 import styles from './WinScreen.module.css';
 
 function getTimeToMidnight() {
@@ -21,16 +22,10 @@ function formatTime(s) {
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 }
 
-// Flat thresholds for a v1, tune after playtesting, same as every other
-// NoodleGame's first-cut rating scale.
-function getRating(seconds) {
-  if (seconds < 30) return { Icon: IconTrophy, label: 'Perfect Combination' };
-  if (seconds < 90) return { Icon: IconLock, label: 'Cracked It' };
-  if (seconds < 180) return { Icon: IconUnlock, label: 'Unlocked' };
-  return { Icon: IconKey, label: 'Picked The Lock' };
-}
+// Flat time bands for v1; tune after playtesting.
+const titleFor = (s) => (s < 60 ? 'Rock steady' : s < 150 ? 'Steady hands' : 'Balanced');
 
-export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, generateShareText, stats, winPct, onDismiss, onViewLeaderboard }) {
+export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSeconds, generateShareText, stats, winPct, onDismiss, onViewLeaderboard }) {
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState(getTimeToMidnight());
   const [showContent, setShowContent] = useState(false);
@@ -45,7 +40,6 @@ export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, genera
     return () => clearInterval(interval);
   }, []);
 
-  const rating = getRating(elapsedSeconds);
   const shareText = generateShareText();
 
   const handleShare = async () => {
@@ -69,24 +63,11 @@ export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, genera
   return (
     <div className={`${styles.overlay} ${showContent ? styles.visible : ''}`}>
       <div className={styles.modal}>
-        <div className={styles.sparkContainer} aria-hidden="true">
-          {Array.from({ length: puzzle.n }).map((_, i) => (
-            <span key={i} className={styles.spark} style={{
-              left: `${10 + i * (80 / Math.max(puzzle.n - 1, 1))}%`,
-              top: `${Math.random() * 100}%`,
-              background: i % 2 === 0 ? '#0ea5e9' : '#38bdf8',
-              boxShadow: '0 0 4px #0ea5e9, 0 0 8px #0ea5e988',
-              animationDelay: `${Math.random() * 2}s`,
-              animationDuration: `${1.5 + Math.random() * 2}s`,
-            }} />
-          ))}
-        </div>
-
         <div className={styles.resultHeader}>
           <button className={styles.dismissBtn} onClick={onDismiss} aria-label="Close"><IconClose /></button>
-          <span className={styles.ratingEmoji}><rating.Icon size={40} /></span>
-          <h2 className={styles.title}>{rating.label}!</h2>
-          <p className={styles.subtitle}>Dial #{puzzleNumber}, {puzzle.word}</p>
+          <span className={styles.logoMark}><GameLogo size={48} /></span>
+          <h2 className={styles.title}>{titleFor(elapsedSeconds)}</h2>
+          <p className={styles.subtitle}>Sway #{puzzleNumber}: {puzzle.word}</p>
         </div>
 
         <div className={styles.metricsRow}>
@@ -96,13 +77,13 @@ export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, genera
           </div>
           <div className={styles.metricDivider} />
           <div className={styles.metric}>
-            <span className={styles.metricValue}>{puzzle.n}</span>
-            <span className={styles.metricLabel}>Letters</span>
+            <span className={styles.metricValue}>{barCount}</span>
+            <span className={styles.metricLabel}>Bars</span>
           </div>
           <div className={styles.metricDivider} />
           <div className={styles.metric}>
-            <span className={styles.metricValue}>{puzzle.k}</span>
-            <span className={styles.metricLabel}>Per Wheel</span>
+            <span className={styles.metricValue}>{puzzle.word.length}</span>
+            <span className={styles.metricLabel}>Letters</span>
           </div>
         </div>
 
@@ -112,8 +93,8 @@ export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, genera
             <span className={styles.statLabel}>Played</span>
           </div>
           <div className={styles.statItem}>
-            <span className={styles.statValue}>{winPct}%</span>
-            <span className={styles.statLabel}>Win %</span>
+            <span className={styles.statValue}>{stats.bestTime == null ? '--' : formatTime(stats.bestTime)}</span>
+            <span className={styles.statLabel}>Best</span>
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.currentStreak}</span>
@@ -121,7 +102,7 @@ export default function WinScreen({ puzzle, puzzleNumber, elapsedSeconds, genera
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.maxStreak}</span>
-            <span className={styles.statLabel}>Best</span>
+            <span className={styles.statLabel}>Max streak</span>
           </div>
         </div>
 

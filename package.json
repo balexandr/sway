@@ -1,5 +1,5 @@
 {
-  "name": "dial",
+  "name": "sway",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "vite build && gh-pages -d dist",
-    "generate-puzzles": "node scripts/generate-puzzles.mjs"
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",
@@ -16,9 +16,8 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.7.0",
-    "gh-pages": "^6.3.0",
-    "sharp": "^0.35.5",
-    "vite": "^4.5.14"
+    "@vitejs/plugin-react": "^4.4.1",
+    "gh-pages": "^6.2.0",
+    "vite": "^5.0.0"
   }
 }

@@ -1,7 +1,5 @@
-// Dial's own definition of what counts as winning: solve time, lower is
-// better (matches the 'asc' sort_direction seeded for 'dial' in
-// leaderboard_games). Every game writes its own version of this — the
-// shared leaderboard.js never needs to know what elapsedSeconds means.
+// Sway's definition of winning: solve time, lower is better (matches the
+// 'asc' sort_direction for 'sway' in leaderboard_games).
 export function toLeaderboardScore(elapsedSeconds) {
   const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')
   const ss = String(elapsedSeconds % 60).padStart(2, '0')

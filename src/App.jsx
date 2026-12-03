@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useGameState } from './hooks/useGameState';
 import { useStats } from './hooks/useStats';
-import DialCryptex from './components/DialCryptex';
+import Mobile from './components/Mobile';
 import WinScreen from './components/WinScreen';
 import HowToPlay from './components/HowToPlay';
 import StatsScreen from './components/StatsScreen';
@@ -12,9 +12,11 @@ import { NoodleLogoIcon } from './components/NoodleLogo';
 import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAMES } from './utils/shareAll';
 import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
-import { IconCheckmark, IconShare, IconLock, IconLeaderboard, IconBulb } from './components/Icons';
+import { value } from './utils/engine';
+import { IconCheckmark, IconShare, IconLeaderboard, IconReset } from './components/Icons';
 
-const HOW_TO_PLAY_KEY = 'dial-how-to-play-seen';
+const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
+const DRAG_PX = 6;
 
 export default function App() {
   const {
@@ -22,13 +24,19 @@ export default function App() {
     dateKey,
     puzzleNumber,
     initialized,
-    selections,
-    gimmePos,
-    hintPositions,
-    maxHints,
-    useHint,
-    rotateWheel,
-    shuffleAll,
+    tray,
+    placed,
+    letters,
+    bars,
+    torques,
+    selected,
+    setSelected,
+    placeOn,
+    removeFrom,
+    reset,
+    lastPlaced,
+    allFilled,
+    balancedNotWord,
     gameStatus,
     elapsedSeconds,
     timerRunning,
@@ -41,24 +49,17 @@ export default function App() {
   const [showStats, setShowStats] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [winDismissed, setWinDismissed] = useState(false);
-  const [revealWin, setRevealWin] = useState(false);
+  const [winReady, setWinReady] = useState(false);
   const [shareAllCount, setShareAllCount] = useState(0);
   const [shareAllCopied, setShareAllCopied] = useState(false);
-  const [hintFlashToken, setHintFlashToken] = useState(0);
   const currentYear = new Date().getFullYear();
 
-  const handleUseHint = () => {
-    useHint();
-    setHintFlashToken((t) => t + 1);
-  };
-
-  // Let the wheels visibly lock into place (staggered color animation in
-  // DialCryptex) before the win screen covers them, solving shouldn't
-  // instantly cut to a share modal.
+  // Let the mobile settle and the word light up before the card covers it.
   useEffect(() => {
-    if (gameStatus !== 'won') { setRevealWin(false); return; }
-    const t = setTimeout(() => setRevealWin(true), 900);
+    if (gameStatus !== 'won') return;
+    const t = setTimeout(() => setWinReady(true), lastPlaced ? 1700 : 0);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus]);
 
   useEffect(() => {
@@ -75,27 +76,22 @@ export default function App() {
   useEffect(() => {
     if (gameStatus === 'won') {
       recordGame(dateKey, elapsedSeconds);
-      recordTodayShare('dial', dateKey, generateShareText());
+      recordTodayShare('sway', dateKey, generateShareText());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus]);
 
-  // Auto-opens the leaderboard (initials prompt included) a beat after
-  // a qualifying win, instead of making the player click "today's
-  // leaderboard" to find out they made the cut. Delay is independent
-  // of the win-screen reveal timer above, so it stays fixed regardless
-  // of each game's own reveal-delay value.
+  // Auto-opens the leaderboard (initials prompt included) after a qualifying win.
   useEffect(() => {
     if (gameStatus !== 'won') return;
     const t = setTimeout(() => {
       const pending = toLeaderboardScore(elapsedSeconds);
-      fetchTodayBoard('dial', dateKey).then((board) => {
+      fetchTodayBoard('sway', dateKey).then((board) => {
         if (!board.config) return;
-        if (findMyRow('dial', board.rows)) return;
-        if (wouldQualify(pending.score, board.rows, board.config)) {
-          setShowLeaderboard(true);
-        }
+        if (findMyRow('sway', board.rows)) return;
+        if (wouldQualify(pending.score, board.rows, board.config)) setShowLeaderboard(true);
       });
-    }, 2000);
+    }, 3600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus]);
@@ -103,6 +99,55 @@ export default function App() {
   useEffect(() => {
     setShareAllCount(getCompletedTodayCount(dateKey));
   }, [gameStatus, dateKey]);
+
+  // ── Drag and tap ────────────────────────────────────────────────
+  // One gesture system for tray tiles and hung tiles. A press that never
+  // moves past DRAG_PX is a tap: tap a tray letter to pick it up, tap a
+  // hung letter to send it back, tap an empty hook to hang the picked-up
+  // letter. A real drag drops on whatever hook is under the finger.
+  const [drag, setDrag] = useState(null); // { trayIdx, x, y, over }
+  const dragRef = useRef(null);
+
+  const hookAt = (x, y) => {
+    const el = document.elementFromPoint(x, y)?.closest?.('[data-hook]');
+    return el ? Number(el.getAttribute('data-hook')) : null;
+  };
+
+  const beginGesture = (e, gesture) => {
+    if (gameStatus !== 'playing') return;
+    e.preventDefault();
+    dragRef.current = { ...gesture, sx: e.clientX, sy: e.clientY, moved: false };
+    const move = (ev) => {
+      const g = dragRef.current;
+      if (!g || g.trayIdx == null) return;
+      if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < DRAG_PX) return;
+      g.moved = true;
+      setDrag({ trayIdx: g.trayIdx, x: ev.clientX, y: ev.clientY, over: hookAt(ev.clientX, ev.clientY) });
+    };
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      const g = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      if (!g) return;
+      if (g.moved) {
+        const over = hookAt(ev.clientX, ev.clientY);
+        if (over != null) placeOn(over, g.trayIdx);
+        else if (g.from === 'hook') removeFrom(g.hook);
+        return;
+      }
+      if (g.from === 'tray') setSelected(selected === g.trayIdx ? null : g.trayIdx);
+      else if (g.trayIdx != null) removeFrom(g.hook);
+      else if (selected != null) placeOn(g.hook);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  const onHookDown = (e, hook, trayIdx) => beginGesture(e, { from: 'hook', hook, trayIdx: trayIdx ?? null });
 
   const handleShareAll = async () => {
     const text = buildShareAllText(dateKey);
@@ -147,7 +192,7 @@ export default function App() {
   const Logo = () => (
     <h1 className={styles.logo}>
       <GameLogo />
-      <span className={styles.logoText}>Dial</span>
+      <span className={styles.logoText}>Sway</span>
     </h1>
   );
 
@@ -160,7 +205,7 @@ export default function App() {
           <div className={styles.headerLeft}><Logo /></div>
         </header>
         <div className={styles.noPuzzle}>
-          <span className={styles.noPuzzleEmoji}><IconLock size={44} /></span>
+          <span className={styles.noPuzzleEmoji}><GameLogo size={44} /></span>
           <p>No puzzle for today yet.</p>
           <p className={styles.muted}>Check back tomorrow!</p>
         </div>
@@ -168,6 +213,16 @@ export default function App() {
       </div>
     );
   }
+
+  const solved = gameStatus === 'won';
+  const balancedCount = torques.filter((t) => t === 0).length;
+  const anyPlaced = placed.some((x) => x != null);
+
+  let message = 'Hang every letter so each bar balances. Letters weigh A=1 to Z=26.';
+  if (solved) message = '';
+  else if (balancedNotWord) message = 'Balanced! But that doesn’t spell a word. Try other letters.';
+  else if (selected != null) message = `Tap a hook to hang ${tray[selected]}.`;
+  else if (allFilled) message = 'Every hook is full. Swap letters until every bar sits level.';
 
   return (
     <div className={styles.container}>
@@ -194,76 +249,87 @@ export default function App() {
 
       <main className={styles.main}>
         <div className={styles.statusBar}>
-          <div className={styles.timerBlock}>
-            <span className={styles.timerLabel}>Time</span>
-            <span className={`${styles.timerValue} ${!timerRunning && gameStatus === 'playing' ? styles.timerPaused : ''}`}>
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Time</span>
+            <span className={`${styles.statValue} ${styles.movesValue} ${!timerRunning && !solved && anyPlaced ? styles.timerPaused : ''}`}>
               {formatTime(elapsedSeconds)}
             </span>
           </div>
-          <div className={styles.metaBlock}>
-            <span className={styles.metaLabel}>Letters</span>
-            <span className={styles.metaValue}>{puzzle.n}</span>
+          <div className={`${styles.stat} ${styles.statDivided}`}>
+            <span className={styles.statLabel}>Level bars</span>
+            <span className={styles.statValue}>{solved ? bars.length : balancedCount}/{bars.length}</span>
           </div>
-          <button
-            type="button"
-            className={styles.shuffleButton}
-            onClick={shuffleAll}
-            disabled={gameStatus !== 'playing'}
-            aria-label="Shuffle all wheels"
-          >
-            <svg className={styles.shuffleIcon} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M17 3h4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M21 3l-6.5 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M3 21l5.5-5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M17 21h4v-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M21 21l-5.5-5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M3 3l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Shuffle
-          </button>
-          {maxHints > 0 && (
-            <div className={styles.hintBlock}>
-              {hintFlashToken > 0 && (
-                // 30s matches HINT_PENALTY_SECONDS in useGameState.js.
-                <span key={hintFlashToken} className={styles.hintPenalty}>+30s</span>
-              )}
-              <button
-                type="button"
-                className={styles.hintButton}
-                onClick={handleUseHint}
-                disabled={gameStatus !== 'playing' || hintPositions.length >= maxHints}
-                aria-label="Use a hint: reveal one more wheel's letter"
-                title="Locks in one more wheel's correct letter. Adds 30s to your time."
-              >
-                <IconBulb size={15} /> Hint ({maxHints - hintPositions.length})
-              </button>
-            </div>
-          )}
+          <div className={styles.actions}>
+            <button type="button" className={styles.actionButton} onClick={reset} disabled={solved || !anyPlaced} aria-label="Clear all hooks">
+              <IconReset size={15} />
+            </button>
+          </div>
         </div>
 
-        <p className={styles.prompt}>Spin each wheel to spell the hidden word.</p>
+        <div className={styles.stage}>
+          <Mobile
+            mobile={puzzle.mobile}
+            bars={bars}
+            torques={torques}
+            letters={letters}
+            tray={tray}
+            placed={placed}
+            selected={selected}
+            solved={solved}
+            dragOver={drag ? drag.over : null}
+            lastPlaced={lastPlaced}
+            onHookDown={onHookDown}
+          />
+        </div>
 
-        <DialCryptex
-          puzzle={puzzle}
-          selections={selections}
-          onRotate={rotateWheel}
-          gameStatus={gameStatus}
-          gimmePos={gimmePos}
-          hintPositions={hintPositions}
-        />
-
-        {gameStatus === 'playing' && (
-          <p className={styles.hint}>
-            One wheel starts on its correct letter for free. Each of the rest only has a few letters on it, one of them is right. No penalty for spinning.
-            {maxHints > 0 && ' Stuck? Hint locks in one more wheel, for 30s on your time.'}
-          </p>
+        {solved ? (
+          <div className={styles.reveal}>
+            {[...puzzle.word].map((ch, i) => (
+              <span key={i} style={{ animationDelay: `${300 + i * 110}ms` }}>{ch}</span>
+            ))}
+          </div>
+        ) : (
+          <div className={styles.tray} role="group" aria-label="Letter tray">
+            {tray.map((ch, i) => {
+              const used = placed.includes(i);
+              const lifted = drag && drag.trayIdx === i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={[
+                    styles.trayTile,
+                    used ? styles.trayUsed : '',
+                    selected === i ? styles.traySelected : '',
+                    lifted ? styles.trayLifted : '',
+                  ].join(' ')}
+                  disabled={used}
+                  onPointerDown={(e) => !used && beginGesture(e, { from: 'tray', trayIdx: i })}
+                  aria-label={`${ch}, weighs ${value(ch)}`}
+                >
+                  <span className={styles.trayLetter}>{ch}</span>
+                  <span className={styles.trayValue}>{value(ch)}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
+
+        {message && <p className={`${styles.hint} ${balancedNotWord ? styles.hintWarn : ''}`}>{message}</p>}
       </main>
 
-      {gameStatus === 'won' && revealWin && !winDismissed && (
+      {drag && (
+        <div className={styles.ghost} style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          <span className={styles.trayLetter}>{tray[drag.trayIdx]}</span>
+          <span className={styles.trayValue}>{value(tray[drag.trayIdx])}</span>
+        </div>
+      )}
+
+      {solved && winReady && !winDismissed && (
         <WinScreen
           puzzle={puzzle}
           puzzleNumber={puzzleNumber}
+          barCount={bars.length}
           elapsedSeconds={elapsedSeconds}
           generateShareText={generateShareText}
           stats={stats}
@@ -278,7 +344,7 @@ export default function App() {
       {showLeaderboard && (
         <LeaderboardPanel
           dateKey={dateKey}
-          pendingScore={gameStatus === 'won' ? toLeaderboardScore(elapsedSeconds) : null}
+          pendingScore={solved ? toLeaderboardScore(elapsedSeconds) : null}
           onClose={() => setShowLeaderboard(false)}
         />
       )}

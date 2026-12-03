@@ -1,86 +1,76 @@
-import { useState } from 'react';
-import { IconSpin, IconBrain, IconLock, IconBulb } from './Icons';
 import styles from './HowToPlay.module.css';
 
-// A tiny illustrative 4-letter example, purely for teaching the mechanic,
-// not pulled from a real generated puzzle.
-const EX_RINGS = [
-  ['B', 'D', 'R', 'S'],
-  ['A', 'E', 'O', 'U'],
-  ['K', 'T', 'N', 'M'],
-  ['E', 'Y', 'O', 'S'],
-];
-const EX_SOLUTION = [0, 0, 0, 0]; // spells BAKE
+// Tiny worked example: C (3) two notches out balances F (6) one notch out.
+function Example() {
+  const tile = (x, y, ch, v) => (
+    <g transform={`translate(${x - 17}, ${y})`}>
+      <rect width="34" height="38" rx="8" y="3" fill="#c9c4b6" />
+      <rect width="34" height="38" rx="8" fill="#f4f2ec" />
+      <text x="17" y="25" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="600" fontSize="19" fill="#1d2420">{ch}</text>
+      <text x="29" y="34" textAnchor="end" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="7.5" fill="#8a8577">{v}</text>
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 220 120" className={styles.exampleSvg} aria-hidden="true">
+      <line x1="110" y1="2" x2="110" y2="24" stroke="#b8934f" strokeWidth="1.2" />
+      <line x1="50" y1="24" x2="140" y2="24" stroke="#6cc7a7" strokeWidth="5" strokeLinecap="round" />
+      {[50, 80, 140].map((x) => <circle key={x} cx={x} cy="24" r="2.6" fill="#eef3ef" />)}
+      <circle cx="110" cy="24" r="4.5" fill="#6cc7a7" />
+      <text x="50" y="16" textAnchor="middle" fontSize="8" fontWeight="700" fill="#6a7c73">2</text>
+      <text x="140" y="16" textAnchor="middle" fontSize="8" fontWeight="700" fill="#6a7c73">1</text>
+      <line x1="50" y1="24" x2="50" y2="48" stroke="#b8934f" strokeWidth="1.2" />
+      <line x1="140" y1="24" x2="140" y2="48" stroke="#b8934f" strokeWidth="1.2" />
+      {tile(50, 48, 'C', 3)}
+      {tile(140, 48, 'F', 6)}
+      <text x="50" y="108" textAnchor="middle" fontSize="9" fontWeight="700" fill="#b2c2b9">3 × 2 = 6</text>
+      <text x="140" y="108" textAnchor="middle" fontSize="9" fontWeight="700" fill="#b2c2b9">6 × 1 = 6</text>
+    </svg>
+  );
+}
 
 export default function HowToPlay({ onClose }) {
-  const [exSel, setExSel] = useState([1, 1, 1, 1]);
-  const exSolved = exSel.every((v, i) => v === EX_SOLUTION[i]);
-
-  const spin = (pos, dir) => {
-    setExSel((prev) => {
-      const next = [...prev];
-      const size = EX_RINGS[pos].length;
-      next[pos] = ((next[pos] + dir) % size + size) % size;
-      return next;
-    });
-  };
-
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <h2 className={styles.title}>How to Play</h2>
         <p className={styles.intro}>
-          Each wheel only has a few letters on it. Spin them until they
-          spell the one real word hidden in today's cryptex.
+          Hang letters on the mobile so every bar balances. When it does, the hooks spell today&apos;s hidden word.
         </p>
 
         <div className={styles.steps}>
           <div className={styles.step}>
-            <span className={styles.stepIcon}><IconSpin /></span>
+            <span className={styles.stepNum}>1</span>
             <div>
-              <p className={styles.stepTitle}>Spin each wheel</p>
-              <p className={styles.stepDesc}>Tap the arrows to cycle a wheel through its own small set of candidate letters, never the whole alphabet.</p>
+              <p className={styles.stepTitle}>Letters have weight</p>
+              <p className={styles.stepDesc}>A weighs 1, B weighs 2, all the way to Z at 26. The number is on every tile.</p>
             </div>
           </div>
           <div className={styles.step}>
-            <span className={styles.stepIcon}><IconBrain /></span>
+            <span className={styles.stepNum}>2</span>
             <div>
-              <p className={styles.stepTitle}>Think in words, not letters</p>
-              <p className={styles.stepDesc}>Only one combination across every wheel spells a real word. Try plausible combinations until one clicks.</p>
+              <p className={styles.stepTitle}>Distance matters</p>
+              <p className={styles.stepDesc}>Weight × notches from the middle must match on both sides. A bar hanging from a bar weighs everything below it.</p>
             </div>
           </div>
           <div className={styles.step}>
-            <span className={styles.stepIcon}><IconLock /></span>
+            <span className={styles.stepNum}>3</span>
             <div>
-              <p className={styles.stepTitle}>It solves itself</p>
-              <p className={styles.stepDesc}>The puzzle locks in the instant every wheel shows the correct letter at once, no submit button, spin as much as you like.</p>
+              <p className={styles.stepTitle}>Watch it tip</p>
+              <p className={styles.stepDesc}>Bars lean toward the heavy side and show how much heavier. Level bars glow.</p>
             </div>
           </div>
           <div className={styles.step}>
-            <span className={styles.stepIcon}><IconBulb /></span>
+            <span className={styles.stepNum}>4</span>
             <div>
-              <p className={styles.stepTitle}>Stuck on a longer day? Use a hint</p>
-              <p className={styles.stepDesc}>5- and 6-letter days get 1-2 hints. Each one locks in another wheel's correct letter, for 30 seconds added to your time.</p>
+              <p className={styles.stepTitle}>Not every letter fits</p>
+              <p className={styles.stepDesc}>The tray has a few extra letters. Only one arrangement balances everything and spells a real word.</p>
             </div>
           </div>
         </div>
 
         <div className={styles.example}>
-          <p className={styles.exampleLabel}>Try it, spin to BAKE</p>
-          <div className={styles.exCryptex}>
-            {EX_RINGS.map((ring, pos) => (
-              <div key={pos} className={styles.exWheel}>
-                <button type="button" className={styles.exArrow} onClick={() => spin(pos, 1)}>▲</button>
-                <div className={`${styles.exWindow} ${exSel[pos] === EX_SOLUTION[pos] ? styles.exWindowCorrect : ''}`}>
-                  {ring[exSel[pos]]}
-                </div>
-                <button type="button" className={styles.exArrow} onClick={() => spin(pos, -1)}>▼</button>
-              </div>
-            ))}
-          </div>
-          <p className={styles.exampleCaption}>
-            {exSolved ? 'That\'s it, every real puzzle locks in exactly the same way.' : 'Spin each wheel, only one letter per wheel is correct.'}
-          </p>
+          <p className={styles.exampleLabel}>Balanced: C two notches out, F one notch out</p>
+          <Example />
         </div>
 
         <button className={styles.playButton} onClick={onClose}>

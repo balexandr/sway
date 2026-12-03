@@ -1,0 +1,83 @@
+.svg {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ceiling { stroke: rgba(178, 194, 185, 0.35); stroke-width: 3; stroke-linecap: round; }
+.string  { stroke: rgba(178, 194, 185, 0.45); stroke-width: 1.2; }
+
+.bar {
+  stroke: #b8934f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke 0.35s ease;
+}
+.barDone {
+  stroke: var(--accent-hover);
+  filter: drop-shadow(0 0 5px rgba(79, 174, 143, 0.7));
+}
+
+.notch     { fill: rgba(14, 16, 32, 0.9); }
+.notchUsed { fill: #f1e2bf; }
+
+.dist {
+  fill: var(--text-dim);
+  font: 700 8px var(--font);
+  text-anchor: middle;
+}
+
+.pivot { fill: #d4b26e; stroke: #111a16; stroke-width: 1.5; transition: fill 0.35s; }
+.pivotDone { fill: var(--accent-hover); }
+
+.heavyTag rect { fill: #2a1c14; stroke: rgba(251, 146, 60, 0.55); stroke-width: 1; }
+.heavyTag text { fill: #fdba74; font: 700 10px var(--font); text-anchor: middle; }
+
+/* Hooks */
+.hook { cursor: pointer; }
+
+.slot {
+  fill: rgba(255, 255, 255, 0.025);
+  stroke: rgba(178, 194, 185, 0.35);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3.5;
+  transition: stroke 0.2s, fill 0.2s;
+}
+.hookRing { fill: none; stroke: rgba(178, 194, 185, 0.6); stroke-width: 1.3; }
+
+.wanting .slot {
+  stroke: var(--accent-hover);
+  animation: want 1.2s ease-in-out infinite;
+}
+@keyframes want {
+  0%, 100% { fill: rgba(79, 174, 143, 0.05); }
+  50%      { fill: rgba(79, 174, 143, 0.18); }
+}
+.over .slot { fill: rgba(79, 174, 143, 0.3); stroke: #bfe8d6; stroke-dasharray: none; animation: none; }
+
+.tileEdge { fill: var(--tile-edge); }
+.tile { fill: var(--tile); }
+.letter { fill: var(--tile-ink); font: 600 22px 'Fredoka', sans-serif; text-anchor: middle; }
+.val { fill: #8a8577; font: 700 8.5px var(--font); text-anchor: end; }
+
+.drop { animation: drop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); transform-box: fill-box; transform-origin: 50% 0%; }
+@keyframes drop {
+  from { transform: translateY(-10px) scale(0.92); }
+}
+
+/* Solved: tiles light up one by one, left to right. */
+.won .tile { animation: wonTile 0.5s ease-out both; animation-delay: var(--d); }
+.won .letter { animation: wonInk 0.5s ease-out both; animation-delay: var(--d); }
+.won .val { animation: wonInk 0.5s ease-out both; animation-delay: var(--d); }
+.won .tileEdge { animation: wonEdge 0.5s ease-out both; animation-delay: var(--d); }
+@keyframes wonTile { to { fill: var(--accent); } }
+@keyframes wonEdge { to { fill: #2f7a62; } }
+@keyframes wonInk  { to { fill: #ffffff; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wanting .slot, .drop { animation: none; }
+}

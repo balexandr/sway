@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 
-const STATS_KEY = 'dial-stats';
+const STATS_KEY = 'sway-stats';
 
 function getDefaultStats() {
   return {

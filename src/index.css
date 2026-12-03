@@ -7,27 +7,27 @@
 }
 
 :root {
-  --bg: #0a141c;
-  --bg-surface: #0f1e28;
-  --surface: #142a36;
-  --surface-hover: #1b3644;
-  --surface-elevated: #234352;
-  --text: #eaf5fb;
-  --text-secondary: #9dc3d6;
-  --text-dim: #567988;
-  --accent: #0ea5e9;
-  --accent-hover: #38bdf8;
-  --accent-subtle: rgba(14, 165, 233, 0.16);
-  --accent-glow: rgba(14, 165, 233, 0.32);
-  --correct: #38bdf8;
-  --correct-subtle: rgba(56, 189, 248, 0.12);
-  --wrong: #fb7185;
-  --wrong-subtle: rgba(251, 113, 133, 0.1);
-  --gold: #f2b632;
-  --gold-subtle: rgba(242, 182, 50, 0.16);
-  --gold-glow: rgba(242, 182, 50, 0.4);
-  --border: rgba(157, 195, 214, 0.1);
-  --border-hover: rgba(157, 195, 214, 0.2);
+  --bg: #0f1513;
+  --bg-surface: #121a17;
+  --surface: #17201c;
+  --surface-hover: #1f2a25;
+  --surface-elevated: #283530;
+  --text: #eef3ef;
+  --text-secondary: #b2c2b9;
+  --text-dim: #6a7c73;
+  --accent: #4fae8f;
+  --accent-hover: #6cc7a7;
+  --accent-subtle: rgba(79, 174, 143, 0.15);
+  --accent-glow: rgba(79, 174, 143, 0.35);
+  --correct: #34d399;
+  --correct-subtle: rgba(52, 211, 153, 0.12);
+  --wrong: #fb923c;
+  --wrong-subtle: rgba(251, 146, 60, 0.1);
+  --border: rgba(178, 194, 185, 0.1);
+  --border-hover: rgba(178, 194, 185, 0.2);
+  --tile: #f4f2ec;
+  --tile-edge: #c9c4b6;
+  --tile-ink: #1d2420;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.6);
@@ -48,18 +48,15 @@ html, body {
   overflow-x: hidden;
 }
 
-/* A vault door lit from below: dark blue-black base, a soft glow rising
-   from the wheels, faint scattered highlights like light off brushed
-   metal. */
+/* Antique brass gone green: dark slate, a soft patina glow where the
+   mobile hangs, faint dots. */
 body {
-  background-color: #060d13;
+  background-color: #0b100e;
   background-image:
-    radial-gradient(ellipse at 50% 110%, rgba(14, 165, 233, 0.14) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 0%, rgba(56, 189, 248, 0.06) 0%, transparent 45%),
-    radial-gradient(circle at 22px 16px, rgba(157, 195, 214, 0.06) 1.2px, transparent 1.6px),
-    radial-gradient(circle at 9px 34px, rgba(157, 195, 214, 0.05) 1px, transparent 1.4px),
-    linear-gradient(180deg, #0a141c 0%, #05090d 100%);
-  background-size: auto, auto, 38px 38px, 38px 38px, auto;
+    radial-gradient(ellipse 65% 45% at 50% 38%, rgba(79, 174, 143, 0.13) 0%, transparent 70%),
+    radial-gradient(circle, rgba(178, 194, 185, 0.05) 1px, transparent 1.2px),
+    linear-gradient(180deg, #111a16 0%, #080b0a 100%);
+  background-size: auto, 22px 22px, auto;
   background-attachment: fixed;
 }
 
@@ -68,21 +65,6 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 100%, rgba(14, 165, 233, 0.08) 0%, transparent 50%);
-  animation: dialPulse 5s ease-in-out infinite;
-  z-index: 0;
-}
-
-@keyframes dialPulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.6; }
 }
 
 button {

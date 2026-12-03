@@ -1,233 +1,174 @@
-// Offline puzzle generator for Dial.
+// Generates src/data/puzzles.json. Append-only: existing dates are never
+// touched (someone may have played them).
 //
-// Each puzzle is N letter wheels, each with a small ring of K candidate
-// letters (the true letter plus K-1 decoys). Exactly one combination
-// across all rings spells a word — proven by brute force over the full
-// K^N space before anything ships, same "generate then verify" discipline
-// as every other NoodleGame's generator. See GAME_DESIGN.md for the full
-// reasoning.
+//   node scripts/generate-puzzles.mjs --from=2026-12-04 --to=2028-03-31
 //
-// Uniqueness used to be checked only against the curated WORDS_N bank
-// (the pool target words are drawn from). That missed real words outside
-// the bank entirely: the very first live puzzle (ALONE) also spelled
-// ALTAR from the same rings, a genuine second solution nobody caught
-// because ALTAR was never a candidate *target* so it was never checked
-// against. Fixed by checking collisions against a real ~33k-word
-// dictionary (scripts/dictionary.json, filtered from the system
-// dictionary and bundled so this generator doesn't depend on any one
-// machine having it) unioned with the curated bank, while target words
-// still only ever come from the curated bank so answers stay guessable.
-import { readFileSync, writeFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+// A puzzle is accepted only if exactly ONE arrangement of tray letters on
+// the hooks both balances every bar and spells a dictionary word (checked
+// against the full system dictionary, so obscure words can't sneak in as a
+// second answer). That one arrangement is the day's word.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hooksInOrder, isHook, value } from '../src/utils/engine.js';
+import { countAnswers, loadDictionary } from './uniqueness.mjs';
 import { WORDS_4, WORDS_5, WORDS_6 } from './words.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const here = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.join(here, '../src/data/puzzles.json');
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
+const FROM = args.from || '2026-12-04';
+const TO = args.to || '2028-03-31';
 
-const EPOCH = '2026-09-23';
-const NUM_DAYS = 180;
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-const WORDS_BY_LENGTH = { 4: WORDS_4, 5: WORDS_5, 6: WORDS_6 };
-
-const DICTIONARY = JSON.parse(readFileSync(join(__dirname, 'dictionary.json'), 'utf8'));
-const COLLISION_SET_BY_LENGTH = {
-  4: new Set([...DICTIONARY['4'], ...WORDS_4]),
-  5: new Set([...DICTIONARY['5'], ...WORDS_5]),
-  6: new Set([...DICTIONARY['6'], ...WORDS_6]),
+// 0 = Sunday. depth = bar levels.
+const WEEKLY = {
+  1: { len: 4, decoys: 1, depth: 1 },
+  2: { len: 4, decoys: 2, depth: 2 },
+  3: { len: 5, decoys: 2, depth: 2 },
+  4: { len: 5, decoys: 3, depth: 2 },
+  5: { len: 5, decoys: 3, depth: 3 },
+  6: { len: 6, decoys: 3, depth: 3 },
+  0: { len: 6, decoys: 4, depth: 3 },
 };
+const BANK = { 4: WORDS_4, 5: WORDS_5, 6: WORDS_6 };
+const COOLDOWN_DAYS = 120;
+const DECOY_POOL = 'ABCDEFGHIKLMNOPRSTUVWY';
+const DISTANCES = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6];
 
-// Difficulty follows day of week, same convention as every other game.
-// Index 0 = Monday ... index 6 = Sunday.
-const WEEKLY_DIFFICULTY = [
-  { n: 4, k: 4 }, // Monday
-  { n: 4, k: 5 }, // Tuesday
-  { n: 5, k: 4 }, // Wednesday
-  { n: 5, k: 5 }, // Thursday
-  { n: 5, k: 6 }, // Friday
-  { n: 6, k: 5 }, // Saturday
-  { n: 6, k: 6 }, // Sunday
-];
+const DICT = loadDictionary([...WORDS_4, ...WORDS_5, ...WORDS_6]);
 
-function difficultyForDate(dateKey) {
-  const utcDay = new Date(`${dateKey}T00:00:00Z`).getUTCDay();
-  const mondayIndexed = (utcDay + 6) % 7;
-  return WEEKLY_DIFFICULTY[mondayIndexed];
-}
-
-// djb2 string hash -> uint32 seed
-function hashSeed(str) {
-  let h = 5381;
-  for (let i = 0; i < str.length; i++) {
-    h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
-  }
-  return h >>> 0;
-}
-
-// mulberry32 PRNG
-function mulberry32(seed) {
-  let a = seed;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+function rngFor(seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-function shuffle(arr, rng) {
-  const out = arr.slice();
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
+const dayMs = 86400000;
+const toDate = (k) => new Date(`${k}T12:00:00Z`);
+const fmt = (d) => d.toISOString().slice(0, 10);
+
+// Random tree with `len` hooks over `depth` levels; every bar has 2+ items.
+// Exactly one sub-bar per non-bottom level keeps it readable on a phone.
+function shape(rng, len, depth) {
+  if (depth === 1 || len <= 3) return { a: Array.from({ length: len }, () => [0, 'h']) };
+  const minHere = 1, maxHere = len - 2 * (depth - 1);
+  const here = Math.max(minHere, Math.min(maxHere, 1 + Math.floor(rng() * maxHere)));
+  const items = [...Array(here).fill('h'), 'S'];
+  for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+  return { a: items.map((x) => [0, x === 'S' ? shape(rng, len - here, depth - 1) : 'h']) };
+}
+
+function numberHooks(node, c = { i: 0 }) {
+  if (node === 'h') return c.i++;
+  return { a: node.a.map(([d, ch]) => [d, numberHooks(ch, c)]) };
+}
+
+function distanceSets(n) {
+  const out = [];
+  const rec = (start, cur) => {
+    if (cur.length === n) { if (cur[0] < 0 && cur[n - 1] > 0) out.push([...cur]); return; }
+    for (let i = start; i < DISTANCES.length; i++) { cur.push(DISTANCES[i]); rec(i + 1, cur); cur.pop(); }
+  };
+  rec(0, []);
   return out;
 }
+const SETS = Object.fromEntries([2, 3, 4, 5, 6].map((n) => [n, distanceSets(n)]));
 
-// Deterministic "draw without replacement, reshuffle on wraparound" cycler
-// per word length, seeded once from EPOCH so the sequence is stable across
-// regenerations. Guarantees no repeats until a whole bucket is exhausted,
-// rather than random-with-replacement clustering repeats early.
-function makeWordCycler(words, seed) {
-  const rng = mulberry32(seed);
-  let deck = shuffle(words, rng);
-  let i = 0;
-  return function next() {
-    if (i >= deck.length) {
-      deck = shuffle(words, rng);
-      i = 0;
+const weightOf = (node, word) => (isHook(node) ? value(word[node]) : node.a.reduce((s, [, c]) => s + weightOf(c, word), 0));
+
+// Bottom-up: pick distances so each bar balances with the answer letters.
+function balance(rng, node, word) {
+  if (isHook(node)) return node;
+  const kids = node.a.map(([, c]) => balance(rng, c, word));
+  if (kids.some((k) => k === null)) return null;
+  const ws = kids.map((k) => weightOf(k, word));
+  const ok = SETS[kids.length].filter((ds) => ds.reduce((s, d, i) => s + d * ws[i], 0) === 0);
+  if (!ok.length) return null;
+  const ds = ok[Math.floor(rng() * ok.length)];
+  return { a: kids.map((k, i) => [ds[i], k]) };
+}
+
+function pickWord(rng, len, dateKey, lastUsed, tried) {
+  const now = toDate(dateKey).getTime();
+  const bank = BANK[len].filter((w) => !tried.has(w));
+  const fresh = bank.filter((w) => !lastUsed[w] || now - toDate(lastUsed[w]).getTime() > COOLDOWN_DAYS * dayMs);
+  const pool = fresh.length ? fresh : bank;
+  return pool[Math.floor(rng() * pool.length)];
+}
+
+function generateDay(dateKey, lastUsed) {
+  const cfg = WEEKLY[toDate(dateKey).getUTCDay()];
+  const rng = rngFor(`sway:${dateKey}`);
+  const tried = new Set();
+  for (let w = 0; w < 60; w++) {
+    const word = pickWord(rng, cfg.len, dateKey, lastUsed, tried);
+    tried.add(word);
+    for (let t = 0; t < 1500; t++) {
+      // Deep mobiles often can't balance a given word; after 1000 tries
+      // drop one level and add a decoy to keep the difficulty similar.
+      const fallback = t >= 1000 && cfg.depth > 1;
+      const depth = fallback ? cfg.depth - 1 : cfg.depth;
+      const nDecoys = fallback ? cfg.decoys + 1 : cfg.decoys;
+      const root = balance(rng, numberHooks(shape(rng, cfg.len, depth)), word);
+      if (!root) continue;
+      if (hooksInOrder(root).some((h, i) => h !== i)) continue;
+      const pool = [...DECOY_POOL].filter((c) => !word.includes(c));
+      const decoys = [];
+      while (decoys.length < nDecoys) {
+        const c = pool[Math.floor(rng() * pool.length)];
+        if (!decoys.includes(c)) decoys.push(c);
+      }
+      const tray = [...word, ...decoys];
+      for (let i = tray.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [tray[i], tray[j]] = [tray[j], tray[i]]; }
+      if (tray.join('').startsWith(word)) continue; // never hand the answer over in order
+      if (countAnswers(root, tray, cfg.len, DICT, 2) !== 1) continue;
+      return { word, tray: tray.join(''), mobile: root };
     }
-    return deck[i++];
-  };
+  }
+  throw new Error(`no unique board for ${dateKey} (tried ${[...tried].join(' ')})`);
 }
 
-// Returns every word (up to `limit`) the ring space can spell, not just a
-// count — repair needs to know *which* words are colliding, not just that
-// more than one exists.
-function findMatches(rings, wordSet, limit = 50) {
-  const n = rings.length;
-  const results = [];
-  const current = new Array(n);
-
-  function backtrack(pos) {
-    if (results.length >= limit) return;
-    if (pos === n) {
-      const w = current.join('');
-      if (wordSet.has(w)) results.push(w);
-      return;
-    }
-    for (const letter of rings[pos]) {
-      current[pos] = letter;
-      backtrack(pos + 1);
-      if (results.length >= limit) return;
+if (args.diag) {
+  const stats = { shapeFail: 0, orderFail: 0, notUnique: 0, ok: 0 };
+  const rng = rngFor('diag');
+  const cfg = WEEKLY[Number(args.diag)];
+  for (const word of BANK[cfg.len].slice(0, 40)) {
+    for (let t = 0; t < 200; t++) {
+      const root = balance(rng, numberHooks(shape(rng, cfg.len, cfg.depth)), word);
+      if (!root) { stats.shapeFail++; continue; }
+      if (hooksInOrder(root).some((h, i) => h !== i)) { stats.orderFail++; continue; }
+      const tray = [...word, ...'XQZJ'.slice(0, 0)];
+      const pool = [...DECOY_POOL].filter((c) => !word.includes(c));
+      while (tray.length < cfg.len + cfg.decoys) { const c = pool[Math.floor(rng() * pool.length)]; if (!tray.includes(c)) tray.push(c); }
+      if (countAnswers(root, tray, cfg.len, DICT, 2) !== 1) stats.notUnique++; else stats.ok++;
     }
   }
-
-  backtrack(0);
-  return results;
+  console.log(stats);
+  process.exit(0);
 }
 
-function countMatches(rings, wordSet) {
-  return findMatches(rings, wordSet, 2).length;
+const existing = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
+const lastUsed = {};
+for (const [k, p] of Object.entries(existing).sort()) lastUsed[p.word] = k;
+
+let added = 0;
+const t0 = Date.now();
+for (let d = toDate(FROM); fmt(d) <= TO; d = new Date(d.getTime() + dayMs)) {
+  const k = fmt(d);
+  if (existing[k]) continue;
+  const p = generateDay(k, lastUsed);
+  existing[k] = p;
+  lastUsed[p.word] = k;
+  added++;
+  if (args.progress) console.log(k, p.word, p.tray, JSON.stringify(p.mobile));
 }
-
-// Builds one ring per letter position: the true letter plus k-1 random
-// decoys. A pure "reroll every ring and hope" approach doesn't converge
-// against a real ~33k-word dictionary — too many decoy combinations
-// happen to spell some other real word, and restarting from scratch every
-// attempt throws away the parts that were already collision-free. Instead:
-// start random, then repeatedly find one spurious real word the rings
-// still spell and mutate a single decoy letter that's part of it, leaving
-// everything else in place. Local repair converges far faster than full
-// restarts — same "fix the specific thing that's wrong" spirit as Sift's
-// clue-reduction pass, just a mutate-and-recheck loop instead.
-function buildRings(word, k, wordSet, rng, maxIterations = 20000) {
-  const n = word.length;
-
-  const rings = [];
-  for (let pos = 0; pos < n; pos++) {
-    const correct = word[pos];
-    const pool = shuffle(ALPHABET.filter((c) => c !== correct), rng);
-    const decoys = pool.slice(0, k - 1);
-    rings.push(shuffle([correct, ...decoys], rng));
-  }
-
-  for (let iter = 0; iter < maxIterations; iter++) {
-    const matches = findMatches(rings, wordSet, 20);
-    const spurious = matches.filter((w) => w !== word);
-    if (spurious.length === 0) return rings;
-
-    const target = spurious[Math.floor(rng() * spurious.length)];
-    // Positions where target relies on a decoy rather than the shared
-    // correct letter (guaranteed non-empty since target !== word means
-    // they differ somewhere, and wherever they differ, target's letter
-    // can only have come from that ring's decoy set).
-    const decoyPositions = [];
-    for (let i = 0; i < n; i++) {
-      if (target[i] !== word[i]) decoyPositions.push(i);
-    }
-    const pos = decoyPositions[Math.floor(rng() * decoyPositions.length)];
-    const ring = rings[pos];
-    const replaceIdx = ring.indexOf(target[pos]);
-
-    const used = new Set(ring);
-    let fresh;
-    do {
-      fresh = ALPHABET[Math.floor(rng() * ALPHABET.length)];
-    } while (fresh === word[pos] || used.has(fresh));
-    ring[replaceIdx] = fresh;
-  }
-
-  return null;
-}
-
-function generatePuzzle(dateKey, wordCyclers) {
-  const rng = mulberry32(hashSeed(dateKey));
-  const { n, k } = difficultyForDate(dateKey);
-  const word = wordCyclers[n]();
-  const wordSet = COLLISION_SET_BY_LENGTH[n];
-
-  const rings = buildRings(word, k, wordSet, rng);
-  if (!rings) {
-    throw new Error(`Failed to build a uniquely-solvable ring set for ${dateKey} (word: ${word})`);
-  }
-
-  // Belt-and-suspenders: re-verify with an independent full-space count
-  // before ever writing this puzzle out.
-  if (countMatches(rings, wordSet) !== 1) {
-    throw new Error(`Puzzle for ${dateKey} failed final uniqueness check`);
-  }
-
-  const solution = word.split('').map((letter, pos) => rings[pos].indexOf(letter));
-
-  return { n, k, rings, solution, word };
-}
-
-function formatDateKey(date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function main() {
-  const puzzles = {};
-  const start = new Date(`${EPOCH}T00:00:00Z`);
-
-  const wordCyclers = {
-    4: makeWordCycler(WORDS_4, hashSeed(`${EPOCH}:4`)),
-    5: makeWordCycler(WORDS_5, hashSeed(`${EPOCH}:5`)),
-    6: makeWordCycler(WORDS_6, hashSeed(`${EPOCH}:6`)),
-  };
-
-  for (let i = 0; i < NUM_DAYS; i++) {
-    const d = new Date(start);
-    d.setUTCDate(d.getUTCDate() + i);
-    const dateKey = formatDateKey(d);
-    puzzles[dateKey] = generatePuzzle(dateKey, wordCyclers);
-  }
-
-  const outPath = join(__dirname, '..', 'src', 'data', 'puzzles.json');
-  writeFileSync(outPath, JSON.stringify(puzzles, null, 2));
-  console.log(`Generated ${NUM_DAYS} puzzles -> ${outPath}`);
-  console.log(`Word bank sizes: 4-letter ${WORDS_4.length}, 5-letter ${WORDS_5.length}, 6-letter ${WORDS_6.length}`);
-}
-
-main();
+const sorted = Object.fromEntries(Object.entries(existing).sort(([a], [b]) => a.localeCompare(b)));
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, JSON.stringify(sorted) + '\n');
+console.log(`added ${added} puzzles in ${((Date.now() - t0) / 1000).toFixed(1)}s, total ${Object.keys(sorted).length}`);

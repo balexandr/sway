@@ -31,36 +31,6 @@
   overflow-x: hidden;
 }
 
-/* Sparks: one per row/region in the puzzle, drifting behind the card */
-.sparkContainer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-}
-
-.spark {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  animation: starFloat linear infinite, starPulse ease-in-out infinite;
-}
-
-@keyframes starFloat {
-  0%   { transform: translateY(0) translateX(0); }
-  25%  { transform: translateY(-15px) translateX(8px); }
-  50%  { transform: translateY(-5px) translateX(-6px); }
-  75%  { transform: translateY(-20px) translateX(4px); }
-  100% { transform: translateY(0) translateX(0); }
-}
-
-@keyframes starPulse {
-  0%, 100% { opacity: 0.3; transform: scale(1); }
-  50%       { opacity: 1; transform: scale(1.6); }
-}
-
 /* Header */
 .resultHeader {
   margin-bottom: 14px;
@@ -88,11 +58,20 @@
   color: var(--text);
 }
 
-.ratingEmoji {
+.logoMark {
   display: flex;
   justify-content: center;
-  color: var(--accent);
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+  animation: sway 2.4s ease-in-out 1 both;
+  transform-origin: 50% 0%;
+}
+
+@keyframes sway {
+  0%   { transform: rotate(-8deg); }
+  30%  { transform: rotate(5deg); }
+  55%  { transform: rotate(-2.5deg); }
+  80%  { transform: rotate(1deg); }
+  100% { transform: rotate(0); }
 }
 
 .title {
@@ -229,7 +208,7 @@
   font-weight: 700;
   border-radius: var(--radius-md);
   transition: background 0.15s, transform 0.1s;
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.25);
+  box-shadow: 0 2px 8px var(--accent-glow);
   margin-bottom: 12px;
 }
 
@@ -238,7 +217,7 @@
 
 .copied {
   background: var(--correct) !important;
-  box-shadow: 0 2px 8px rgba(45, 212, 191, 0.25);
+  box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 .leaderboardButton {
