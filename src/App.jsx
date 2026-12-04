@@ -14,6 +14,7 @@ import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
 import { value } from './utils/engine';
 import { IconCheckmark, IconShare, IconLeaderboard, IconReset } from './components/Icons';
+import { recordHistory } from './lib/history';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
@@ -77,6 +78,7 @@ export default function App() {
     if (gameStatus === 'won') {
       recordGame(dateKey, elapsedSeconds);
       recordTodayShare('sway', dateKey, generateShareText());
+      recordHistory('sway', 'won', toLeaderboardScore(elapsedSeconds).scoreDisplay);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus]);
