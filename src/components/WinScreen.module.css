@@ -38,6 +38,7 @@
 }
 
 .dismissBtn {
+  z-index: 2;
   position: absolute;
   top: 0;
   right: 0;
@@ -59,6 +60,7 @@
 }
 
 .logoMark {
+  pointer-events: none; /* its sway transform layers it over the close button */
   display: flex;
   justify-content: center;
   margin-bottom: 6px;
