@@ -21,6 +21,9 @@ function loadState(dateKey, fingerprint) {
   } catch { return null; }
 }
 
+const isPermutation = (o, n) =>
+  Array.isArray(o) && o.length === n && [...o].sort((a, b) => a - b).every((v, i) => v === i);
+
 function saveState(state) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
 }
@@ -37,6 +40,9 @@ export function useGameState() {
   // placed[hook] = index into tray, or null
   const [placed, setPlaced] = useState(() => Array(L).fill(null));
   const [selected, setSelected] = useState(null); // tray index picked up
+  // Display order of the tray. Shuffling only permutes this; placed[] keeps
+  // pointing at stable tray indices.
+  const [order, setOrder] = useState(() => tray.map((_, i) => i));
   const [gameStatus, setGameStatus] = useState('playing');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -59,6 +65,7 @@ export function useGameState() {
     const saved = loadState(dateKey, fingerprint);
     if (saved) {
       setPlaced(saved.placed);
+      if (isPermutation(saved.order, tray.length)) setOrder(saved.order);
       setGameStatus(saved.gameStatus || 'playing');
       elapsedRef.current = saved.elapsedSeconds || 0;
       setElapsedSeconds(elapsedRef.current);
@@ -70,8 +77,8 @@ export function useGameState() {
 
   useEffect(() => {
     if (!initialized || !puzzle) return;
-    saveState({ dateKey, fingerprint, placed, gameStatus, elapsedSeconds });
-  }, [placed, gameStatus, elapsedSeconds, initialized, dateKey, fingerprint, puzzle]);
+    saveState({ dateKey, fingerprint, placed, order, gameStatus, elapsedSeconds });
+  }, [placed, order, gameStatus, elapsedSeconds, initialized, dateKey, fingerprint, puzzle]);
 
   const letters = useMemo(() => placed.map((i) => (i == null ? '' : tray[i])), [placed, tray]);
   const torques = useMemo(() => bars.map((b) => torque(b, letters)), [bars, letters]);
@@ -115,6 +122,25 @@ export function useGameState() {
     setSelected(null);
   }, [gameStatus, L]);
 
+  // Fisher-Yates, retried so the tray visibly changes (tiles with the same
+  // letter count as identical, so compare letters, not indices).
+  const shuffle = useCallback(() => {
+    if (gameStatus !== 'playing') return;
+    setOrder((prev) => {
+      const key = (o) => o.map((i) => tray[i]).join('');
+      if (new Set(tray).size < 2) return prev;
+      let next = prev;
+      for (let tries = 0; tries < 10 && key(next) === key(prev); tries++) {
+        next = [...prev];
+        for (let i = next.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [next[i], next[j]] = [next[j], next[i]];
+        }
+      }
+      return next;
+    });
+  }, [gameStatus, tray]);
+
   const generateShareText = useCallback(() => {
     if (!puzzle || gameStatus !== 'won') return '';
     const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
@@ -128,6 +154,7 @@ export function useGameState() {
     puzzleNumber,
     initialized,
     tray,
+    order,
     placed,
     letters,
     bars,
@@ -137,6 +164,7 @@ export function useGameState() {
     placeOn,
     removeFrom,
     reset,
+    shuffle,
     lastPlaced,
     allFilled,
     balancedNotWord,

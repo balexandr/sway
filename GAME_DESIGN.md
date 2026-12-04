@@ -109,3 +109,18 @@ Accent: verdigris patina #4fae8f with aged brass #d4b26e (antique balance scale)
   hung tile to return it; drag a hung tile to another hook to move it.
 - Stats/leaderboard: solve time (Realm-style). Leaderboard id 'sway'.
 - EPOCH 2026-12-03, puzzles through 2028-03-31.
+
+## Simplified (2026-12-04)
+
+Players found it too hard: decoys plus mental weight x distance math, and
+several arrangements could balance (balance alone didn't confirm progress).
+
+- No decoys, any day. The tray is exactly the word's letters (shuffled,
+  never in answer order). Shuffle button reorders the tray.
+- Only one way to balance: generator requires exactly one distinct letter
+  string that balances every bar, no dictionary involved. Validator
+  brute-forces every arrangement to confirm.
+- Each bar end shows its side total (sum of weight x distance): dim, warm on
+  the heavy side, green when level. Replaces the "+N" heavy tag.
+- 2026-12-03 and 2026-12-04 were already live, so they keep their decoys
+  (validator applies the old dictionary rule before 2026-12-05).

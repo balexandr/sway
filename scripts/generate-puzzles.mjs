@@ -3,15 +3,17 @@
 //
 //   node scripts/generate-puzzles.mjs --from=2026-12-04 --to=2028-03-31
 //
-// A puzzle is accepted only if exactly ONE arrangement of tray letters on
-// the hooks both balances every bar and spells a dictionary word (checked
-// against the full system dictionary, so obscure words can't sneak in as a
-// second answer). That one arrangement is the day's word.
+// The tray holds exactly the word's letters (no decoys, since 2026-12-05:
+// playtesters found decoys + mental math too hard). A puzzle is accepted
+// only if exactly ONE arrangement of those letters balances every bar, so
+// "it balances" always means "solved". No dictionary needed.
+//
+// Puzzles up to 2026-12-04 predate this rule and keep their decoys.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hooksInOrder, isHook, value } from '../src/utils/engine.js';
-import { countAnswers, loadDictionary } from './uniqueness.mjs';
+import { countBalanced } from './uniqueness.mjs';
 import { WORDS_4, WORDS_5, WORDS_6 } from './words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -22,20 +24,17 @@ const TO = args.to || '2028-03-31';
 
 // 0 = Sunday. depth = bar levels.
 const WEEKLY = {
-  1: { len: 4, decoys: 1, depth: 1 },
-  2: { len: 4, decoys: 2, depth: 2 },
-  3: { len: 5, decoys: 2, depth: 2 },
-  4: { len: 5, decoys: 3, depth: 2 },
-  5: { len: 5, decoys: 3, depth: 3 },
-  6: { len: 6, decoys: 3, depth: 3 },
-  0: { len: 6, decoys: 4, depth: 3 },
+  1: { len: 4, depth: 1 },
+  2: { len: 4, depth: 2 },
+  3: { len: 5, depth: 2 },
+  4: { len: 5, depth: 2 },
+  5: { len: 5, depth: 3 },
+  6: { len: 6, depth: 3 },
+  0: { len: 6, depth: 3 },
 };
 const BANK = { 4: WORDS_4, 5: WORDS_5, 6: WORDS_6 };
 const COOLDOWN_DAYS = 120;
-const DECOY_POOL = 'ABCDEFGHIKLMNOPRSTUVWY';
 const DISTANCES = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6];
-
-const DICT = loadDictionary([...WORDS_4, ...WORDS_5, ...WORDS_6]);
 
 function rngFor(seed) {
   let h = 2166136261;
@@ -111,23 +110,17 @@ function generateDay(dateKey, lastUsed) {
     tried.add(word);
     for (let t = 0; t < 1500; t++) {
       // Deep mobiles often can't balance a given word; after 1000 tries
-      // drop one level and add a decoy to keep the difficulty similar.
-      const fallback = t >= 1000 && cfg.depth > 1;
-      const depth = fallback ? cfg.depth - 1 : cfg.depth;
-      const nDecoys = fallback ? cfg.decoys + 1 : cfg.decoys;
+      // drop one level.
+      const depth = t >= 1000 && cfg.depth > 1 ? cfg.depth - 1 : cfg.depth;
       const root = balance(rng, numberHooks(shape(rng, cfg.len, depth)), word);
       if (!root) continue;
       if (hooksInOrder(root).some((h, i) => h !== i)) continue;
-      const pool = [...DECOY_POOL].filter((c) => !word.includes(c));
-      const decoys = [];
-      while (decoys.length < nDecoys) {
-        const c = pool[Math.floor(rng() * pool.length)];
-        if (!decoys.includes(c)) decoys.push(c);
+      if (countBalanced(root, [...word], 2) !== 1) continue;
+      const tray = [...word];
+      for (let s = 0; s < 20 && tray.join('') === word; s++) {
+        for (let i = tray.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [tray[i], tray[j]] = [tray[j], tray[i]]; }
       }
-      const tray = [...word, ...decoys];
-      for (let i = tray.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [tray[i], tray[j]] = [tray[j], tray[i]]; }
-      if (tray.join('').startsWith(word)) continue; // never hand the answer over in order
-      if (countAnswers(root, tray, cfg.len, DICT, 2) !== 1) continue;
+      if (tray.join('') === word) continue; // never hand the answer over in order
       return { word, tray: tray.join(''), mobile: root };
     }
   }
@@ -143,10 +136,7 @@ if (args.diag) {
       const root = balance(rng, numberHooks(shape(rng, cfg.len, cfg.depth)), word);
       if (!root) { stats.shapeFail++; continue; }
       if (hooksInOrder(root).some((h, i) => h !== i)) { stats.orderFail++; continue; }
-      const tray = [...word, ...'XQZJ'.slice(0, 0)];
-      const pool = [...DECOY_POOL].filter((c) => !word.includes(c));
-      while (tray.length < cfg.len + cfg.decoys) { const c = pool[Math.floor(rng() * pool.length)]; if (!tray.includes(c)) tray.push(c); }
-      if (countAnswers(root, tray, cfg.len, DICT, 2) !== 1) stats.notUnique++; else stats.ok++;
+      if (countBalanced(root, [...word], 2) !== 1) stats.notUnique++; else stats.ok++;
     }
   }
   console.log(stats);

@@ -34,8 +34,13 @@
 .pivot { fill: #d4b26e; stroke: #111a16; stroke-width: 1.5; transition: fill 0.35s; }
 .pivotDone { fill: var(--accent-hover); }
 
-.heavyTag rect { fill: #2a1c14; stroke: rgba(251, 146, 60, 0.55); stroke-width: 1; }
-.heavyTag text { fill: #fdba74; font: 700 10px var(--font); text-anchor: middle; }
+/* Side totals: dim by default, warm on the heavy side, green when level. */
+.sumTag rect { fill: #161d1a; stroke: rgba(178, 194, 185, 0.3); stroke-width: 1; transition: fill 0.25s, stroke 0.25s; }
+.sumTag text { fill: var(--text-dim); font: 700 10px var(--font); text-anchor: middle; transition: fill 0.25s; }
+.sumHeavy rect { fill: #2a1c14; stroke: rgba(251, 146, 60, 0.55); }
+.sumHeavy text { fill: #fdba74; }
+.sumLevel rect { fill: #12261f; stroke: rgba(79, 174, 143, 0.6); }
+.sumLevel text { fill: var(--accent-hover); }
 
 /* Hooks */
 .hook { cursor: pointer; }

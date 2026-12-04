@@ -13,7 +13,7 @@ import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAME
 import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
 import { value } from './utils/engine';
-import { IconCheckmark, IconShare, IconLeaderboard, IconReset } from './components/Icons';
+import { IconCheckmark, IconShare, IconLeaderboard, IconReset, IconShuffle } from './components/Icons';
 import { recordHistory } from './lib/history';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
@@ -26,6 +26,7 @@ export default function App() {
     puzzleNumber,
     initialized,
     tray,
+    order,
     placed,
     letters,
     bars,
@@ -35,6 +36,7 @@ export default function App() {
     placeOn,
     removeFrom,
     reset,
+    shuffle,
     lastPlaced,
     allFilled,
     balancedNotWord,
@@ -262,6 +264,9 @@ export default function App() {
             <span className={styles.statValue}>{solved ? bars.length : balancedCount}/{bars.length}</span>
           </div>
           <div className={styles.actions}>
+            <button type="button" className={styles.actionButton} onClick={shuffle} disabled={solved} aria-label="Shuffle letters">
+              <IconShuffle size={15} />
+            </button>
             <button type="button" className={styles.actionButton} onClick={reset} disabled={solved || !anyPlaced} aria-label="Clear all hooks">
               <IconReset size={15} />
             </button>
@@ -292,7 +297,8 @@ export default function App() {
           </div>
         ) : (
           <div className={styles.tray} role="group" aria-label="Letter tray">
-            {tray.map((ch, i) => {
+            {order.map((i) => {
+              const ch = tray[i];
               const used = placed.includes(i);
               const lifted = drag && drag.trayIdx === i;
               return (

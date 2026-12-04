@@ -1,8 +1,9 @@
 // Independent check of src/data/puzzles.json:
 //   - the word balances every bar and reads left to right on the hooks
-//   - the tray holds the word's letters plus decoys
-//   - brute force over EVERY arrangement (own loop, not the generator's
-//     pruned search): exactly one balanced arrangement is a dictionary word
+//   - from NO_DECOYS_FROM on: the tray is exactly the word's letters and
+//     brute force over EVERY arrangement (own loop, not the generator's
+//     pruned search) finds exactly one distinct string that balances
+//   - before that (legacy, decoys): exactly one balanced dictionary word
 import fs from 'node:fs';
 import { allBars, torque, hooksInOrder } from '../src/utils/engine.js';
 import { WORDS_4, WORDS_5, WORDS_6 } from './words.mjs';
@@ -21,6 +22,7 @@ function* arrangements(pool, k) {
   }
 }
 
+const NO_DECOYS_FROM = '2026-12-05';
 let bad = 0;
 for (const [date, p] of Object.entries(puzzles)) {
   const fail = (m) => { bad++; console.log(date, p.word, m); };
@@ -31,10 +33,13 @@ for (const [date, p] of Object.entries(puzzles)) {
   if (!bars.every((b) => torque(b, [...p.word]) === 0)) fail('answer does not balance');
   const left = [...p.tray];
   for (const ch of p.word) { const i = left.indexOf(ch); if (i < 0) fail(`tray missing ${ch}`); else left.splice(i, 1); }
+  const strict = date >= NO_DECOYS_FROM;
+  if (strict && left.length) fail(`decoys in tray: ${left.join('')}`);
+  if (strict && p.tray === p.word) fail('tray hands over the answer in order');
   const answers = new Set();
   for (const arr of arrangements([...p.tray], L)) {
     const w = arr.join('');
-    if (answers.has(w) || !dict.has(w)) continue;
+    if (answers.has(w) || (!strict && !dict.has(w))) continue;
     if (bars.every((b) => torque(b, arr) === 0)) answers.add(w);
   }
   if (answers.size !== 1 || !answers.has(p.word)) fail(`answers: ${[...answers].join(',')}`);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isHook, value } from '../utils/engine';
+import { isHook, value, weight } from '../utils/engine';
 import styles from './Mobile.module.css';
 
 // Geometry (SVG user units).
@@ -186,17 +186,32 @@ export default function Mobile({ mobile, bars, torques, letters, tray, placed, s
           </g>
         );
       })}
-      {/* Heavy-side tags on top of everything so tiles never hide them. */}
+      {/* Side totals (sum of weight x distance) at each end of every bar, so
+          nobody has to do the multiplication in their head. Drawn last so
+          tiles never hide them. */}
       {!solved && geo.bars.map((g) => {
-        const t = torques[barIndex.get(g.bar)];
-        if (t === 0) return null;
-        const u = t > 0 ? g.hi : g.lo;
-        const x = g.px + u * g.unit * g.cos + (t > 0 ? 24 : -24);
-        const y = g.py + u * g.unit * g.sin - 12;
+        const i = barIndex.get(g.bar);
+        let left = 0, right = 0;
+        for (const [d, child] of g.bar.a) {
+          const m = Math.abs(d) * weight(child, letters);
+          if (d < 0) left += m; else right += m;
+        }
+        const level = left === right;
+        const side = (sum, u, dir) => {
+          const x = g.px + u * g.unit * g.cos + dir * 24;
+          const y = g.py + u * g.unit * g.sin - 12;
+          const cls = level ? (sum ? styles.sumLevel : '') : sum > (dir < 0 ? right : left) ? styles.sumHeavy : '';
+          return (
+            <g transform={`translate(${x}, ${y})`} className={`${styles.sumTag} ${cls}`}>
+              <rect x={-17} y={-9} width={34} height={18} rx={9} />
+              <text y={4}>{sum}</text>
+            </g>
+          );
+        };
         return (
-          <g key={`tag${barIndex.get(g.bar)}`} transform={`translate(${x}, ${y})`} className={styles.heavyTag}>
-            <rect x={-17} y={-9} width={34} height={18} rx={9} />
-            <text y={4}>+{Math.abs(t)}</text>
+          <g key={`sum${i}`} aria-label={`Left side ${left}, right side ${right}`}>
+            {side(left, g.lo, -1)}
+            {side(right, g.hi, 1)}
           </g>
         );
       })}

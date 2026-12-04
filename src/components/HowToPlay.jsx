@@ -56,14 +56,14 @@ export default function HowToPlay({ onClose }) {
             <span className={styles.stepNum}>3</span>
             <div>
               <p className={styles.stepTitle}>Watch it tip</p>
-              <p className={styles.stepDesc}>Bars lean toward the heavy side and show how much heavier. Level bars glow.</p>
+              <p className={styles.stepDesc}>Each end of a bar shows its total. Bars lean toward the heavy side; level bars glow.</p>
             </div>
           </div>
           <div className={styles.step}>
             <span className={styles.stepNum}>4</span>
             <div>
-              <p className={styles.stepTitle}>Not every letter fits</p>
-              <p className={styles.stepDesc}>The tray has a few extra letters. Only one arrangement balances everything and spells a real word.</p>
+              <p className={styles.stepTitle}>One way to balance</p>
+              <p className={styles.stepDesc}>Use every letter. Only one arrangement balances every bar, and it spells the day's word.</p>
             </div>
           </div>
         </div>
