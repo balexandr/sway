@@ -1,82 +1,79 @@
+import Tutorial from './Tutorial';
 import styles from './HowToPlay.module.css';
 
-// Tiny worked example: C (3) two notches out balances F (6) one notch out.
-function Example() {
-  const tile = (x, y, ch, v) => (
-    <g transform={`translate(${x - 17}, ${y})`}>
+const value = (ch) => ch.charCodeAt(0) - 64;
+
+function Tile({ ch, delay, className = '' }) {
+  return (
+    <span className={`${styles.tile} ${className}`} style={{ '--d': delay }}>
+      {ch}
+      <span className={styles.val}>{value(ch)}</span>
+    </span>
+  );
+}
+
+function Weights() {
+  return (
+    <div className={styles.row}>
+      {['A', 'M', 'Z'].map((ch, i) => <Tile key={ch} ch={ch} delay={`${i * 0.35}s`} className={styles.dropLoop} />)}
+    </div>
+  );
+}
+
+// C (3) two notches left. F (6) starts two notches right (12, tips right),
+// then moves one notch in (6 = 6) and the bar levels and glows.
+function svgTile(ch) {
+  return (
+    <g transform="translate(-17, 0)">
       <rect width="34" height="38" rx="8" y="3" fill="#c9c4b6" />
       <rect width="34" height="38" rx="8" fill="#f4f2ec" />
       <text x="17" y="25" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="600" fontSize="19" fill="#1d2420">{ch}</text>
-      <text x="29" y="34" textAnchor="end" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="7.5" fill="#8a8577">{v}</text>
+      <text x="29" y="34" textAnchor="end" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="7.5" fill="#8a8577">{value(ch)}</text>
     </g>
   );
+}
+
+function Balance() {
   return (
-    <svg viewBox="0 0 220 120" className={styles.exampleSvg} aria-hidden="true">
-      <line x1="110" y1="2" x2="110" y2="24" stroke="#b8934f" strokeWidth="1.2" />
-      <line x1="50" y1="24" x2="140" y2="24" stroke="#6cc7a7" strokeWidth="5" strokeLinecap="round" />
-      {[50, 80, 140].map((x) => <circle key={x} cx={x} cy="24" r="2.6" fill="#eef3ef" />)}
-      <circle cx="110" cy="24" r="4.5" fill="#6cc7a7" />
-      <text x="50" y="16" textAnchor="middle" fontSize="8" fontWeight="700" fill="#6a7c73">2</text>
-      <text x="140" y="16" textAnchor="middle" fontSize="8" fontWeight="700" fill="#6a7c73">1</text>
-      <line x1="50" y1="24" x2="50" y2="48" stroke="#b8934f" strokeWidth="1.2" />
-      <line x1="140" y1="24" x2="140" y2="48" stroke="#b8934f" strokeWidth="1.2" />
-      {tile(50, 48, 'C', 3)}
-      {tile(140, 48, 'F', 6)}
-      <text x="50" y="108" textAnchor="middle" fontSize="9" fontWeight="700" fill="#b2c2b9">3 × 2 = 6</text>
-      <text x="140" y="108" textAnchor="middle" fontSize="9" fontWeight="700" fill="#b2c2b9">6 × 1 = 6</text>
+    <svg viewBox="0 0 220 130" className={styles.svg} aria-hidden="true">
+      <line x1="110" y1="4" x2="110" y2="30" stroke="#b8934f" strokeWidth="1.2" />
+      <g className={styles.beam}>
+        <line x1="40" y1="30" x2="180" y2="30" className={styles.bar} strokeWidth="5" strokeLinecap="round" />
+        {[40, 75, 145, 180].map((x) => <circle key={x} cx={x} cy="30" r="2.6" fill="#eef3ef" />)}
+        <circle cx="110" cy="30" r="4.5" fill="#6cc7a7" />
+        <g transform="translate(40, 30)">
+          <line y2="22" stroke="#b8934f" strokeWidth="1.2" />
+          <g transform="translate(0, 22)">{svgTile('C')}</g>
+        </g>
+        <g className={styles.mover}>
+          <line y2="22" stroke="#b8934f" strokeWidth="1.2" />
+          <g transform="translate(0, 22)">{svgTile('F')}</g>
+        </g>
+      </g>
+      <text x="40" y="122" textAnchor="middle" fontSize="10" fontWeight="700" fill="#b2c2b9">3 × 2 = 6</text>
+      <text x="180" y="122" textAnchor="middle" fontSize="10" fontWeight="700" fill="#e58f7a" className={styles.heavy}>6 × 2 = 12</text>
+      <text x="145" y="122" textAnchor="middle" fontSize="10" fontWeight="700" fill="#8fe0c2" className={styles.even}>6 × 1 = 6</text>
     </svg>
   );
 }
 
-export default function HowToPlay({ onClose }) {
+function Spells() {
   return (
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>How to Play</h2>
-        <p className={styles.intro}>
-          Hang letters on the mobile so every bar balances. When it does, the hooks spell today&apos;s hidden word.
-        </p>
-
-        <div className={styles.steps}>
-          <div className={styles.step}>
-            <span className={styles.stepNum}>1</span>
-            <div>
-              <p className={styles.stepTitle}>Letters have weight</p>
-              <p className={styles.stepDesc}>A weighs 1, B weighs 2, all the way to Z at 26. The number is on every tile.</p>
-            </div>
-          </div>
-          <div className={styles.step}>
-            <span className={styles.stepNum}>2</span>
-            <div>
-              <p className={styles.stepTitle}>Distance matters</p>
-              <p className={styles.stepDesc}>Weight × notches from the middle must match on both sides. A bar hanging from a bar weighs everything below it.</p>
-            </div>
-          </div>
-          <div className={styles.step}>
-            <span className={styles.stepNum}>3</span>
-            <div>
-              <p className={styles.stepTitle}>Watch it tip</p>
-              <p className={styles.stepDesc}>Each end of a bar shows its total. Bars lean toward the heavy side; level bars glow.</p>
-            </div>
-          </div>
-          <div className={styles.step}>
-            <span className={styles.stepNum}>4</span>
-            <div>
-              <p className={styles.stepTitle}>One way to balance</p>
-              <p className={styles.stepDesc}>Use every letter. Only one arrangement balances every bar, and it spells the day's word.</p>
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.example}>
-          <p className={styles.exampleLabel}>Balanced: C two notches out, F one notch out</p>
-          <Example />
-        </div>
-
-        <button className={styles.playButton} onClick={onClose}>
-          Start playing
-        </button>
-      </div>
+    <div className={styles.row}>
+      {['S', 'W', 'A', 'Y'].map((ch, i) => (
+        <span key={ch} className={styles.hook}>
+          <Tile ch={ch} delay={`${i * 0.3}s`} className={styles.hookTile} />
+        </span>
+      ))}
     </div>
   );
+}
+
+export default function HowToPlay({ onClose }) {
+  const cards = [
+    { demo: <Weights />, title: 'Letters have weight', text: 'A is 1, B is 2, all the way up to Z at 26.' },
+    { demo: <Balance />, title: 'Balance every bar', text: 'Weight × notches out must match on both sides.' },
+    { demo: <Spells />, title: 'It spells a word', text: 'Use every letter. Only one way balances.' },
+  ];
+  return <Tutorial cards={cards} onClose={onClose} />;
 }

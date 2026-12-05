@@ -1,131 +1,102 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+/* Tutorial demos. Keyframes live here: CSS Modules rename them. */
+.row { display: flex; gap: 12px; align-items: flex-end; }
+
+.tile {
+  position: relative;
+  width: 46px;
+  height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
-  padding: 20px;
-  animation: fadeInOverlay 0.2s ease;
+  border-radius: 10px;
+  background: var(--tile);
+  color: var(--tile-ink);
+  box-shadow: 0 4px 0 var(--tile-edge);
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+}
+.val {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #8a8577;
 }
 
-.modal {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  padding: 28px 22px 22px;
-  max-width: 400px;
-  width: 100%;
-  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-  max-height: 90dvh;
-  overflow-y: auto;
+/* Card 1: tiles drop in one after another, hold, lift away. */
+.dropLoop { animation: dropLoop 3.6s var(--ease-spring) infinite both; animation-delay: var(--d); }
+@keyframes dropLoop {
+  0% { transform: translateY(-60px); opacity: 0; }
+  10%, 84% { transform: none; opacity: 1; }
+  92%, 100% { transform: translateY(-20px); opacity: 0; }
 }
 
-.title {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-align: center;
-  margin-bottom: 4px;
+/* Card 2: beam tips right, F slides in a notch, beam levels and glows. */
+.svg { width: 230px; height: 136px; overflow: visible; }
+.beam {
+  transform-box: view-box;
+  transform-origin: 110px 30px;
+  animation: beam 4.4s var(--ease-spring) infinite;
 }
-
-.intro {
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: 20px;
-  font-weight: 500;
+@keyframes beam {
+  0%, 30% { transform: rotate(9deg); }
+  48%, 92% { transform: rotate(0deg); }
+  100% { transform: rotate(9deg); }
 }
+.mover { animation: mover 4.4s var(--ease-out) infinite; }
+@keyframes mover {
+  0%, 28% { transform: translate(180px, 30px); }
+  42%, 92% { transform: translate(145px, 30px); }
+  100% { transform: translate(180px, 30px); }
+}
+.bar { stroke: #6cc7a7; animation: bar 4.4s ease infinite; }
+@keyframes bar {
+  0%, 44% { stroke: #6cc7a7; filter: none; }
+  52%, 90% { stroke: #a6f0d4; filter: drop-shadow(0 0 5px #6cc7a7); }
+  100% { stroke: #6cc7a7; }
+}
+.heavy { animation: heavy 4.4s ease infinite; }
+@keyframes heavy { 0%, 30% { opacity: 1; } 36%, 94% { opacity: 0; } 100% { opacity: 1; } }
+.even { animation: even 4.4s ease infinite; }
+@keyframes even { 0%, 40% { opacity: 0; } 46%, 92% { opacity: 1; } 100% { opacity: 0; } }
 
-.steps {
+/* Card 3: tiles drop onto hooks, then the word lights up together. */
+.hook {
+  position: relative;
+  padding-top: 22px;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 20px;
 }
-
-.step {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.stepNum {
-  flex-shrink: 0;
-  width: 24px;
+.hook::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1.2px;
   height: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-subtle);
-  color: var(--accent-hover);
-  font-size: 0.75rem;
-  font-weight: 800;
-  margin-top: 1px;
+  background: #b8934f;
 }
-
-.stepTitle {
-  font-size: 0.88rem;
-  font-weight: 700;
-  margin-bottom: 2px;
+.hookTile { animation: hookTile 4s var(--ease-spring) infinite both; animation-delay: var(--d); }
+@keyframes hookTile {
+  0% { transform: translateY(-40px); opacity: 0; }
+  10%, 80% { transform: none; opacity: 1; }
+  90%, 100% { transform: translateY(-14px); opacity: 0; }
 }
-
-.stepDesc {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
+.hookTile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--accent);
+  opacity: 0;
+  animation: lit 4s ease infinite;
 }
+@keyframes lit { 0%, 40% { opacity: 0; } 48%, 76% { opacity: 1; } 84%, 100% { opacity: 0; } }
 
-/* Example grid */
-.example {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  margin-bottom: 20px;
-}
-
-.exampleLabel {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  margin-bottom: 10px;
-}
-
-.exampleSvg {
-  display: block;
-  width: 100%;
-  max-width: 240px;
-  margin: 0 auto;
-}
-
-.playButton {
-  width: 100%;
-  padding: 14px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 700;
-  border-radius: var(--radius-md);
-  transition: background 0.15s, transform 0.1s;
-  box-shadow: 0 2px 8px var(--accent-glow);
-}
-
-.playButton:hover { background: var(--accent-hover); }
-.playButton:active { transform: scale(0.98); }
-
-@keyframes fadeInOverlay {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  .dropLoop, .beam, .mover, .bar, .heavy, .even, .hookTile, .hookTile::after { animation: none; }
+  .mover { transform: translate(145px, 30px); }
+  .heavy { opacity: 0; }
 }
