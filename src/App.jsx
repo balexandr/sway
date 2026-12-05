@@ -17,6 +17,7 @@ import { formatTime } from './utils/format';
 import { getTodayKey } from './utils/daily';
 import { IconCheckmark, IconShare, IconLeaderboard, IconReset, IconShuffle } from './components/Icons';
 import { recordHistory } from './lib/history';
+import Presence from './components/Presence';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
@@ -365,7 +366,7 @@ function Game({ dateKey }) {
         </div>
       )}
 
-      {solved && winReady && !winDismissed && (
+      <Presence show={solved && winReady && !winDismissed}>{() => (
         <WinScreen
           puzzle={puzzle}
           puzzleNumber={puzzleNumber}
@@ -376,17 +377,17 @@ function Game({ dateKey }) {
           onDismiss={() => setWinDismissed(true)}
           onViewLeaderboard={() => setShowLeaderboard(true)}
         />
-      )}
+      )}</Presence>
 
-      {showHowToPlay && <HowToPlay onClose={dismissHowToPlay} />}
-      {showStats && <StatsScreen stats={stats} onClose={() => setShowStats(false)} />}
-      {showLeaderboard && (
+      <Presence show={showHowToPlay}>{() => <HowToPlay onClose={dismissHowToPlay} />}</Presence>
+      <Presence show={showStats}>{() => <StatsScreen stats={stats} onClose={() => setShowStats(false)} />}</Presence>
+      <Presence show={showLeaderboard}>{() => (
         <LeaderboardPanel
           dateKey={dateKey}
           pendingScore={solved ? toLeaderboardScore(elapsedSeconds) : null}
           onClose={() => setShowLeaderboard(false)}
         />
-      )}
+      )}</Presence>
 
       {footer}
     </div>
