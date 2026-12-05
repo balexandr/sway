@@ -38,9 +38,3 @@ export function allBars(node, out = []) {
   }
   return out;
 }
-
-// letters: array indexed by hook id (word index), '' for empty.
-export function isSolved(root, letters, wordLength) {
-  for (let i = 0; i < wordLength; i++) if (!letters[i]) return false;
-  return allBars(root).every((b) => torque(b, letters) === 0);
-}

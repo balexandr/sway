@@ -13,16 +13,40 @@ import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAME
 import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
 import { value } from './utils/engine';
+import { formatTime } from './utils/format';
+import { getTodayKey } from './utils/daily';
 import { IconCheckmark, IconShare, IconLeaderboard, IconReset, IconShuffle } from './components/Icons';
 import { recordHistory } from './lib/history';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
+const DAY_CHECK_MS = 30000;
 
+// Today's New York date key, kept current while the tab stays open
+// (re-checked on an interval and whenever the tab becomes visible again).
+function useTodayKey() {
+  const [todayKey, setTodayKey] = useState(getTodayKey);
+  useEffect(() => {
+    const check = () => setTodayKey(getTodayKey());
+    const id = setInterval(check, DAY_CHECK_MS);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  return todayKey;
+}
+
+// Remounting per day gives the new puzzle a fresh board, timer and UI state.
 export default function App() {
+  const todayKey = useTodayKey();
+  return <Game key={todayKey} dateKey={todayKey} />;
+}
+
+function Game({ dateKey }) {
   const {
     puzzle,
-    dateKey,
     puzzleNumber,
     initialized,
     tray,
@@ -44,9 +68,11 @@ export default function App() {
     elapsedSeconds,
     timerRunning,
     generateShareText,
-  } = useGameState();
+    winHandled,
+    markWinHandled,
+  } = useGameState(dateKey);
 
-  const { stats, winPct, recordGame } = useStats();
+  const { stats, recordGame } = useStats(dateKey);
 
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -76,18 +102,24 @@ export default function App() {
     try { localStorage.setItem(HOW_TO_PLAY_KEY, '1'); } catch {}
   };
 
+  // Win side effects run once per day: winHandled is saved with the game, so
+  // reopening a solved puzzle doesn't re-record it. The ref covers StrictMode.
+  const [checkBoard, setCheckBoard] = useState(false);
+  const winHandledRef = useRef(false);
   useEffect(() => {
-    if (gameStatus === 'won') {
-      recordGame(dateKey, elapsedSeconds);
-      recordTodayShare('sway', dateKey, generateShareText());
-      recordHistory('sway', 'won', toLeaderboardScore(elapsedSeconds).scoreDisplay);
-    }
+    if (gameStatus !== 'won' || winHandled || winHandledRef.current) return;
+    winHandledRef.current = true;
+    markWinHandled();
+    recordGame(dateKey, elapsedSeconds);
+    recordTodayShare('sway', dateKey, generateShareText());
+    recordHistory('sway', 'won', toLeaderboardScore(elapsedSeconds).scoreDisplay);
+    setCheckBoard(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameStatus]);
+  }, [gameStatus, winHandled]);
 
   // Auto-opens the leaderboard (initials prompt included) after a qualifying win.
   useEffect(() => {
-    if (gameStatus !== 'won') return;
+    if (!checkBoard) return;
     const t = setTimeout(() => {
       const pending = toLeaderboardScore(elapsedSeconds);
       fetchTodayBoard('sway', dateKey).then((board) => {
@@ -98,7 +130,7 @@ export default function App() {
     }, 3600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameStatus]);
+  }, [checkBoard]);
 
   useEffect(() => {
     setShareAllCount(getCompletedTodayCount(dateKey));
@@ -341,14 +373,13 @@ export default function App() {
           elapsedSeconds={elapsedSeconds}
           generateShareText={generateShareText}
           stats={stats}
-          winPct={winPct}
           onDismiss={() => setWinDismissed(true)}
           onViewLeaderboard={() => setShowLeaderboard(true)}
         />
       )}
 
       {showHowToPlay && <HowToPlay onClose={dismissHowToPlay} />}
-      {showStats && <StatsScreen stats={stats} winPct={winPct} onClose={() => setShowStats(false)} />}
+      {showStats && <StatsScreen stats={stats} onClose={() => setShowStats(false)} />}
       {showLeaderboard && (
         <LeaderboardPanel
           dateKey={dateKey}
@@ -360,10 +391,4 @@ export default function App() {
       {footer}
     </div>
   );
-}
-
-function formatTime(s) {
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }

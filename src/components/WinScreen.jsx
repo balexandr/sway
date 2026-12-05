@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react';
 import { IconClose, IconCheckmark, IconShare, IconLeaderboard } from './Icons';
 import { GameLogo } from './GameLogo';
+import { formatTime } from '../utils/format';
+import { msUntilNextEtMidnight } from '../utils/daily';
 import styles from './WinScreen.module.css';
 
-function getTimeToMidnight() {
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  const diff = tomorrow - now;
+// Next puzzle is at midnight New York time, wherever the player is.
+function getTimeToNextPuzzle() {
+  const diff = msUntilNextEtMidnight();
   return {
     hours: Math.floor(diff / 3600000),
     minutes: Math.floor((diff % 3600000) / 60000),
@@ -18,16 +17,12 @@ function getTimeToMidnight() {
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
-function formatTime(s) {
-  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
-}
-
 // Flat time bands for v1; tune after playtesting.
 const titleFor = (s) => (s < 60 ? 'Rock steady' : s < 150 ? 'Steady hands' : 'Balanced');
 
-export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSeconds, generateShareText, stats, winPct, onDismiss, onViewLeaderboard }) {
+export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSeconds, generateShareText, stats, onDismiss, onViewLeaderboard }) {
   const [copied, setCopied] = useState(false);
-  const [countdown, setCountdown] = useState(getTimeToMidnight());
+  const [countdown, setCountdown] = useState(getTimeToNextPuzzle());
   const [showContent, setShowContent] = useState(false);
 
   useEffect(() => {
@@ -36,7 +31,7 @@ export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSecon
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(() => setCountdown(getTimeToMidnight()), 1000);
+    const interval = setInterval(() => setCountdown(getTimeToNextPuzzle()), 1000);
     return () => clearInterval(interval);
   }, []);
 

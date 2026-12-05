@@ -1,37 +1,60 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import puzzles from '../data/puzzles.json';
 import { allBars, torque } from '../utils/engine';
+import { formatTime } from '../utils/format';
+import { puzzleNumberFor } from '../utils/daily';
 
 const STORAGE_KEY = 'sway-game-state';
-const EPOCH = '2026-12-03';
-
-function getTodayKey() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-}
 
 // A save only carries over if the puzzle content still matches (Mirror's
 // stale-save lesson: never trust the date key alone).
-const fingerprintOf = (p) => `${p.word}:${p.tray}:${JSON.stringify(p.mobile)}`;
+export const fingerprintOf = (p) => `${p.word}:${p.tray}:${JSON.stringify(p.mobile)}`;
 
-function loadState(dateKey, fingerprint) {
+export const isPermutation = (o, n) =>
+  Array.isArray(o) && o.length === n && [...o].sort((a, b) => a - b).every((v, i) => v === i);
+
+// placed[hook] = tray index or null; each tray tile hangs on at most one hook.
+const isValidPlacement = (placed, hookCount, trayCount) => {
+  if (!Array.isArray(placed) || placed.length !== hookCount) return false;
+  const used = placed.filter((x) => x != null);
+  return used.every((x) => Number.isInteger(x) && x >= 0 && x < trayCount) && new Set(used).size === used.length;
+};
+
+// Today's save, normalized, or null when there is none or it doesn't fit
+// this puzzle (corrupt or edited storage falls back to a fresh game).
+export function loadState(puzzle, dateKey) {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (!saved || saved.dateKey !== dateKey || saved.fingerprint !== fingerprint) return null;
-    return saved;
+    if (!saved || typeof saved !== 'object') return null;
+    if (saved.dateKey !== dateKey || saved.fingerprint !== fingerprintOf(puzzle)) return null;
+    if (!isValidPlacement(saved.placed, puzzle.word.length, puzzle.tray.length)) return null;
+    const gameStatus = saved.gameStatus ?? 'playing';
+    if (gameStatus !== 'playing' && gameStatus !== 'won') return null;
+    if (gameStatus === 'won' && saved.placed.map((i) => puzzle.tray[i]).join('') !== puzzle.word) return null;
+    const elapsed = saved.elapsedSeconds;
+    return {
+      placed: saved.placed,
+      order: isPermutation(saved.order, puzzle.tray.length) ? saved.order : null,
+      gameStatus,
+      elapsedSeconds: Number.isInteger(elapsed) && elapsed >= 0 ? elapsed : 0,
+      winHandled: saved.winHandled === true,
+    };
   } catch { return null; }
 }
-
-const isPermutation = (o, n) =>
-  Array.isArray(o) && o.length === n && [...o].sort((a, b) => a - b).every((v, i) => v === i);
 
 function saveState(state) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
 }
 
-export function useGameState() {
-  const dateKey = getTodayKey();
+export function buildShareText(puzzleNumber, elapsedSeconds, barCount) {
+  return `Sway #${puzzleNumber} ⚖️ ${formatTime(elapsedSeconds)}\n${'▬'.repeat(barCount)} ${barCount} bar${barCount > 1 ? 's' : ''} balanced`;
+}
+
+// State for one day's puzzle. The caller remounts it (key={dateKey}) when
+// the day rolls over, so nothing carries across days.
+export function useGameState(dateKey) {
   const puzzle = puzzles[dateKey] || null;
-  const puzzleNumber = Math.floor((new Date(dateKey) - new Date(EPOCH)) / 86400000) + 1;
+  const puzzleNumber = puzzleNumberFor(dateKey);
   const fingerprint = puzzle ? fingerprintOf(puzzle) : null;
   const L = puzzle ? puzzle.word.length : 0;
   const tray = useMemo(() => (puzzle ? [...puzzle.tray] : []), [puzzle]);
@@ -48,6 +71,8 @@ export function useGameState() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [lastPlaced, setLastPlaced] = useState(null); // { hook, n } for the drop animation
+  // Win side effects (stats, history, share cookie) already ran for today.
+  const [winHandled, setWinHandled] = useState(false);
   const elapsedRef = useRef(0);
   const nRef = useRef(0);
 
@@ -62,13 +87,14 @@ export function useGameState() {
 
   useEffect(() => {
     if (!puzzle) { setInitialized(true); return; }
-    const saved = loadState(dateKey, fingerprint);
+    const saved = loadState(puzzle, dateKey);
     if (saved) {
       setPlaced(saved.placed);
-      if (isPermutation(saved.order, tray.length)) setOrder(saved.order);
-      setGameStatus(saved.gameStatus || 'playing');
-      elapsedRef.current = saved.elapsedSeconds || 0;
-      setElapsedSeconds(elapsedRef.current);
+      if (saved.order) setOrder(saved.order);
+      setGameStatus(saved.gameStatus);
+      setWinHandled(saved.winHandled);
+      elapsedRef.current = saved.elapsedSeconds;
+      setElapsedSeconds(saved.elapsedSeconds);
       if (saved.gameStatus !== 'won' && saved.placed.some((x) => x != null)) setTimerRunning(true);
     }
     setInitialized(true);
@@ -77,8 +103,8 @@ export function useGameState() {
 
   useEffect(() => {
     if (!initialized || !puzzle) return;
-    saveState({ dateKey, fingerprint, placed, order, gameStatus, elapsedSeconds });
-  }, [placed, order, gameStatus, elapsedSeconds, initialized, dateKey, fingerprint, puzzle]);
+    saveState({ dateKey, fingerprint, placed, order, gameStatus, elapsedSeconds, winHandled });
+  }, [placed, order, gameStatus, elapsedSeconds, winHandled, initialized, dateKey, fingerprint, puzzle]);
 
   const letters = useMemo(() => placed.map((i) => (i == null ? '' : tray[i])), [placed, tray]);
   const torques = useMemo(() => bars.map((b) => torque(b, letters)), [bars, letters]);
@@ -86,8 +112,9 @@ export function useGameState() {
   const allBalanced = torques.every((t) => t === 0);
   const spelled = letters.join('');
   const solved = !!puzzle && allFilled && allBalanced && spelled === puzzle.word;
-  // Balanced with letters that don't make the word (the generator guarantees
-  // no other dictionary word balances, so this is always a non-word).
+  // Balanced but not the answer. Only possible on the legacy decoy days
+  // (through 2026-12-04, where the generator guaranteed no other dictionary
+  // word balances); since then exactly one arrangement balances at all.
   const balancedNotWord = !!puzzle && allFilled && allBalanced && !solved;
 
   useEffect(() => {
@@ -143,10 +170,10 @@ export function useGameState() {
 
   const generateShareText = useCallback(() => {
     if (!puzzle || gameStatus !== 'won') return '';
-    const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
-    const ss = String(elapsedSeconds % 60).padStart(2, '0');
-    return `Sway #${puzzleNumber} ⚖️ ${mm}:${ss}\n${'▬'.repeat(bars.length)} ${bars.length} bar${bars.length > 1 ? 's' : ''} balanced`;
+    return buildShareText(puzzleNumber, elapsedSeconds, bars.length);
   }, [puzzle, gameStatus, elapsedSeconds, puzzleNumber, bars.length]);
+
+  const markWinHandled = useCallback(() => setWinHandled(true), []);
 
   return {
     puzzle,
@@ -172,5 +199,7 @@ export function useGameState() {
     elapsedSeconds,
     timerRunning,
     generateShareText,
+    winHandled,
+    markWinHandled,
   };
 }

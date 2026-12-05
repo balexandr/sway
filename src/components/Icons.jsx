@@ -1,56 +1,5 @@
 const base = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
-export function IconSwipe({ size = 20, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
-      <rect x="11" y="7" width="10" height="10" rx="2.5" />
-      <path d="M3 9h5M2 12h6M3 15h5" opacity="0.6" />
-    </svg>
-  );
-}
-
-export function IconTarget({ size = 20, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
-      <rect x="2.5" y="8" width="5" height="8" rx="1.5" />
-      <rect x="9.5" y="8" width="5" height="8" rx="1.5" />
-      <rect x="16.5" y="8" width="5" height="8" rx="1.5" />
-    </svg>
-  );
-}
-
-export function IconBlock({ size = 20, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
-      <rect x="4" y="4" width="16" height="16" rx="3" />
-      <path d="M8 16L16 8" />
-    </svg>
-  );
-}
-
-export function IconStar({ size = 20, filled = true, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...props}>
-      <path
-        d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"
-        fill={filled ? 'currentColor' : 'none'}
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function IconUndo({ size = 16, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
-      <path d="M9 14L4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    </svg>
-  );
-}
-
 export function IconReset({ size = 16, ...props }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
@@ -117,11 +66,3 @@ export function IconLeaderboard({ size = 20, ...props }) {
   );
 }
 
-export function IconBulb({ size = 16, ...props }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} {...props}>
-      <path d="M9 18h6M10 21h4" />
-      <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" />
-    </svg>
-  );
-}

@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react';
+import { addDays, getTodayKey } from '../utils/daily';
 
 const STATS_KEY = 'sway-stats';
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function getDefaultStats() {
   return {
@@ -14,16 +16,41 @@ function getDefaultStats() {
   };
 }
 
-function loadStats() {
-  try {
-    const raw = localStorage.getItem(STATS_KEY);
-    if (!raw) return getDefaultStats();
-    return { ...getDefaultStats(), ...JSON.parse(raw) };
-  } catch { return getDefaultStats(); }
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+
+// Field by field, so one corrupt value can't break the stats screen.
+function sanitize(raw) {
+  const s = getDefaultStats();
+  if (!raw || typeof raw !== 'object') return s;
+  for (const k of ['gamesPlayed', 'gamesWon', 'currentStreak', 'maxStreak', 'totalTime']) {
+    if (isCount(raw[k])) s[k] = raw[k];
+  }
+  if (isCount(raw.bestTime)) s.bestTime = raw.bestTime;
+  if (typeof raw.lastCompletedDate === 'string' && DATE_KEY_RE.test(raw.lastCompletedDate)) {
+    s.lastCompletedDate = raw.lastCompletedDate;
+  }
+  return s;
 }
 
 function saveStats(stats) {
   try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {}
+}
+
+// A streak survives only while the last win is today or yesterday (New York
+// days). Otherwise it shows 0 and the reset is saved; maxStreak is kept.
+export function loadStats(todayKey = getTodayKey()) {
+  let stats;
+  try {
+    stats = sanitize(JSON.parse(localStorage.getItem(STATS_KEY) || 'null'));
+  } catch {
+    return getDefaultStats();
+  }
+  const last = stats.lastCompletedDate;
+  if (stats.currentStreak > 0 && last !== todayKey && last !== addDays(todayKey, -1)) {
+    stats = { ...stats, currentStreak: 0 };
+    saveStats(stats);
+  }
+  return stats;
 }
 
 function isConsecutiveDay(dateA, dateB) {
@@ -32,34 +59,35 @@ function isConsecutiveDay(dateA, dateB) {
   return diff >= 86400000 && diff < 172800000;
 }
 
-export function useStats() {
-  const [stats, setStats] = useState(loadStats);
+// Stats after a win on dateKey. Idempotent per day: a repeat for the same
+// date returns prev unchanged.
+export function applyWin(prev, dateKey, elapsedSeconds) {
+  if (prev.lastCompletedDate === dateKey) return prev;
+  const currentStreak = isConsecutiveDay(prev.lastCompletedDate, dateKey) || prev.gamesPlayed === 0
+    ? prev.currentStreak + 1
+    : 1;
+  return {
+    ...prev,
+    gamesPlayed: prev.gamesPlayed + 1,
+    gamesWon: prev.gamesWon + 1,
+    totalTime: prev.totalTime + elapsedSeconds,
+    lastCompletedDate: dateKey,
+    bestTime: prev.bestTime === null || elapsedSeconds < prev.bestTime ? elapsedSeconds : prev.bestTime,
+    currentStreak,
+    maxStreak: Math.max(prev.maxStreak, currentStreak),
+  };
+}
+
+export function useStats(todayKey) {
+  const [stats, setStats] = useState(() => loadStats(todayKey));
 
   const recordGame = useCallback((dateKey, elapsedSeconds) => {
     setStats((prev) => {
-      if (prev.lastCompletedDate === dateKey) return prev;
-      const next = { ...prev };
-      next.gamesPlayed += 1;
-      next.gamesWon += 1;
-      next.totalTime += elapsedSeconds;
-      next.lastCompletedDate = dateKey;
-      if (next.bestTime === null || elapsedSeconds < next.bestTime) {
-        next.bestTime = elapsedSeconds;
-      }
-      if (isConsecutiveDay(prev.lastCompletedDate, dateKey) || prev.gamesPlayed === 0) {
-        next.currentStreak = prev.currentStreak + 1;
-      } else {
-        next.currentStreak = 1;
-      }
-      next.maxStreak = Math.max(next.maxStreak, next.currentStreak);
-      saveStats(next);
+      const next = applyWin(prev, dateKey, elapsedSeconds);
+      if (next !== prev) saveStats(next);
       return next;
     });
   }, []);
 
-  const winPct = stats.gamesPlayed > 0
-    ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100)
-    : 0;
-
-  return { stats, winPct, recordGame };
+  return { stats, recordGame };
 }
