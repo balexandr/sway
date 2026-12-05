@@ -18,6 +18,7 @@ import { getTodayKey } from './utils/daily';
 import { IconCheckmark, IconShare, IconLeaderboard, IconReset, IconShuffle } from './components/Icons';
 import { recordHistory } from './lib/history';
 import Presence from './components/Presence';
+import { haptic } from './utils/haptics';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
@@ -114,6 +115,7 @@ function Game({ dateKey }) {
     recordGame(dateKey, elapsedSeconds);
     recordTodayShare('sway', dateKey, generateShareText());
     recordHistory('sway', 'won', toLeaderboardScore(elapsedSeconds).scoreDisplay);
+    haptic('success');
     setCheckBoard(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus, winHandled]);
