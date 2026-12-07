@@ -28,7 +28,7 @@ function svgTile(ch) {
       <rect width="34" height="38" rx="8" y="3" fill="#c9c4b6" />
       <rect width="34" height="38" rx="8" fill="#f4f2ec" />
       <text x="17" y="25" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="600" fontSize="19" fill="#1d2420">{ch}</text>
-      <text x="29" y="34" textAnchor="end" fontFamily="system-ui, sans-serif" fontWeight="700" fontSize="7.5" fill="#8a8577">{value(ch)}</text>
+      <text x="29" y="34" textAnchor="end" fontFamily="system-ui, sans-serif" fontWeight="700" fontSize="7.5" fill="#6f6d61">{value(ch)}</text>
     </g>
   );
 }

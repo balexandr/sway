@@ -67,7 +67,7 @@
 .tileEdge { fill: var(--tile-edge); }
 .tile { fill: var(--tile); }
 .letter { fill: var(--tile-ink); font: 600 22px 'Fredoka', sans-serif; text-anchor: middle; }
-.val { fill: #8a8577; font: 700 8.5px var(--font); text-anchor: end; }
+.val { fill: #6f6d61; font: 700 8.5px var(--font); text-anchor: end; }
 
 .drop { animation: drop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); transform-box: fill-box; transform-origin: 50% 0%; }
 @keyframes drop {
