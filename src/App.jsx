@@ -20,6 +20,7 @@ import { recordHistory } from './lib/history';
 import Presence from './components/Presence';
 import { haptic } from './utils/haptics';
 import BugReport from './components/BugReport';
+import { withLink } from './utils/shareLink';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
@@ -193,12 +194,12 @@ function Game({ dateKey }) {
     const text = buildShareAllText(dateKey);
     if (!text) return;
     if (navigator.share) {
-      try { await navigator.share({ text }); return; } catch {}
+      try { await navigator.share({ text: withLink(text) }); return; } catch {}
     }
-    try { await navigator.clipboard.writeText(text); }
+    try { await navigator.clipboard.writeText(withLink(text)); }
     catch {
       const ta = document.createElement('textarea');
-      ta.value = text;
+      ta.value = withLink(text);
       ta.style.cssText = 'position:fixed;opacity:0';
       document.body.appendChild(ta);
       ta.select();

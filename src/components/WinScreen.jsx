@@ -4,6 +4,7 @@ import { GameLogo } from './GameLogo';
 import { formatTime } from '../utils/format';
 import { msUntilNextEtMidnight } from '../utils/daily';
 import styles from './WinScreen.module.css';
+import { withLink } from '../utils/shareLink';
 
 // Next puzzle is at midnight New York time, wherever the player is.
 function getTimeToNextPuzzle() {
@@ -39,12 +40,12 @@ export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSecon
 
   const handleShare = async () => {
     if (navigator.share) {
-      try { await navigator.share({ text: shareText }); return; } catch {}
+      try { await navigator.share({ text: withLink(shareText) }); return; } catch {}
     }
-    try { await navigator.clipboard.writeText(shareText); }
+    try { await navigator.clipboard.writeText(withLink(shareText)); }
     catch {
       const ta = document.createElement('textarea');
-      ta.value = shareText;
+      ta.value = withLink(shareText);
       ta.style.cssText = 'position:fixed;opacity:0';
       document.body.appendChild(ta);
       ta.select();
