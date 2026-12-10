@@ -5,6 +5,7 @@ import { formatTime } from '../utils/format';
 import { msUntilNextEtMidnight } from '../utils/daily';
 import styles from './WinScreen.module.css';
 import { withLink } from '../utils/shareLink';
+import PlayNext from './PlayNext';
 
 // Next puzzle is at midnight New York time, wherever the player is.
 function getTimeToNextPuzzle() {
@@ -122,6 +123,7 @@ export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSecon
           <IconLeaderboard size={16} /> View today's leaderboard
         </button>
 
+        <PlayNext current="sway" />
         <div className={styles.countdown}>
           <span className={styles.countdownLabel}>Next puzzle in</span>
           <span className={styles.countdownTime}>
