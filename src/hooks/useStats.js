@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { addDays, getTodayKey } from '../utils/daily';
+import { syncStats, mergeStats } from '../lib/statsSync';
 
 const STATS_KEY = 'sway-stats';
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,6 +81,21 @@ export function applyWin(prev, dateKey, elapsedSeconds) {
 
 export function useStats(todayKey) {
   const [stats, setStats] = useState(() => loadStats(todayKey));
+
+  // Signed in: fold in this game's account history so streaks follow the
+  // player across devices (hub STATS_SYNC_DESIGN.md).
+  useEffect(() => {
+    let live = true;
+    syncStats('sway').then((server) => {
+      if (!live || !server) return;
+      setStats((prev) => {
+        const next = mergeStats(prev, server);
+        if (next !== prev) saveStats(next);
+        return next;
+      });
+    });
+    return () => { live = false; };
+  }, []);
 
   const recordGame = useCallback((dateKey, elapsedSeconds) => {
     setStats((prev) => {

@@ -91,7 +91,7 @@ export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSecon
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.bestTime == null ? '--' : formatTime(stats.bestTime)}</span>
-            <span className={styles.statLabel}>Best</span>
+            <span className={styles.statLabel}>Best time</span>
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.currentStreak}</span>
@@ -99,7 +99,7 @@ export default function WinScreen({ puzzle, puzzleNumber, barCount, elapsedSecon
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.maxStreak}</span>
-            <span className={styles.statLabel}>Max streak</span>
+            <span className={styles.statLabel}>Best streak</span>
           </div>
         </div>
 
