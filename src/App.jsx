@@ -21,7 +21,6 @@ import Presence from './components/Presence';
 import { haptic } from './utils/haptics';
 import BugReport from './components/BugReport';
 import { withLink } from './utils/shareLink';
-import { useShareAllCard } from './utils/useShareAllCard';
 
 const HOW_TO_PLAY_KEY = 'sway-how-to-play-seen';
 const DRAG_PX = 6;
@@ -191,9 +190,7 @@ function Game({ dateKey }) {
 
   const onHookDown = (e, hook, trayIdx) => beginGesture(e, { from: 'hook', hook, trayIdx: trayIdx ?? null });
 
-  const shareAllCard = useShareAllCard(dateKey, shareAllCount);
   const handleShareAll = async () => {
-    if (await shareAllCard.share()) return;
     const text = buildShareAllText(dateKey);
     if (!text) return;
     if (navigator.share) {
